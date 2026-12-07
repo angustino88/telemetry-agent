@@ -119,7 +119,7 @@ def test_service_polls_and_uploads_with_server_config(backend, tmp_path):
     _device, port, loop = start_device()
     backend.config = converter_config(port)
     assert enroll(backend, tmp_path) == 0
-    settings = Settings(state_dir=tmp_path, heartbeat_interval_s=30, verify_source_mac=False)
+    settings = Settings(state_dir=tmp_path, heartbeat_interval_s=30, verify_source_mac=False, config_refresh_s=1)
     run_service(settings, Identity.load(tmp_path), 3.5)
     loop.call_soon_threadsafe(loop.stop)
 
@@ -135,8 +135,10 @@ def test_service_polls_and_uploads_with_server_config(backend, tmp_path):
     assert 2 <= status["upload"]["counters"]["accepted"] <= len(backend.operations)
     assert status["config"]["origin"] == "server" and status["upload"]["queued"] <= 1
     assert "private_key" not in json.dumps(status)
-    # Second fetch used the ETag.
+    # Later fetches revalidate with the server's ETag and get 304.
     assert ("GET", "/agent/telemetry/config", 200) in backend.requests
+    assert ("GET", "/agent/telemetry/config", 304) in backend.requests
+    assert json.loads((tmp_path / "config-cache.json").read_text())["etag"].startswith('"')
 
 
 def test_service_falls_back_to_local_file_and_survives_outage(backend, tmp_path):
@@ -155,3 +157,26 @@ def test_service_falls_back_to_local_file_and_survives_outage(backend, tmp_path)
     assert ("POST", "/agent/telemetry/samples/bulk", 503) in backend.requests
     assert backend.operations and backend.operations[0]["config_version"] == 4
     assert main(["--state-dir", str(tmp_path / "state"), "status"]) in (0, 1)
+
+
+def test_service_reports_discovered_devices(backend, tmp_path, monkeypatch):
+    from labmango_telemetry import netcheck
+
+    _device, port, loop = start_device()
+    table = tmp_path / "arp"
+    table.write_text("IP address HW type Flags HW address Mask Device\n127.0.0.1 0x1 0x2 a4:cf:12:9b:00:42 * lo\n")
+    monkeypatch.setattr(netcheck, "ARP_TABLE", table)
+    backend.config = converter_config(port)
+    assert enroll(backend, tmp_path / "state") == 0
+    settings = Settings(
+        state_dir=tmp_path / "state",
+        heartbeat_interval_s=30,
+        verify_source_mac=False,
+        discovery_networks=["127.0.0.1/32"],
+        discovery_port=port,
+    )
+    run_service(settings, Identity.load(tmp_path / "state"), 2.0)
+    loop.call_soon_threadsafe(loop.stop)
+    assert backend.discovered["A4:CF:12:9B:00:42"]["address"] == f"127.0.0.1:{port}"
+    status = json.loads((tmp_path / "state" / "status.json").read_text())
+    assert status["discovery"]["new"] == 1

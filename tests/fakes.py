@@ -36,6 +36,7 @@ class FakeBackend:
     requests: list[tuple[str, str, int]] = field(default_factory=list)
     operations: list[dict[str, Any]] = field(default_factory=list)
     heartbeats: int = 0
+    discovered: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def start(self) -> str:
         backend = self
@@ -100,10 +101,11 @@ class FakeBackend:
                         return self._reply(404, {"error": {"code": "not_found"}})
                     if not self._verify(b""):
                         return self._reply(401, {"error": {"code": "unauthenticated"}})
-                    version = backend.config["config_version"]
-                    if self.headers.get("If-None-Match") == f'"{version}"':
-                        return self._reply(304)
-                    return self._reply(200, {"data": backend.config}, {"ETag": f'"{version}"'})
+                    # Like the backend: the ETag is a hash of the whole document, not the version.
+                    etag = '"' + sha256_hex(json.dumps(backend.config, sort_keys=True).encode()) + '"'
+                    if self.headers.get("If-None-Match") == etag:
+                        return self._reply(304, None, {"ETag": etag})
+                    return self._reply(200, {"data": backend.config}, {"ETag": etag})
                 return self._reply(404, {"error": {"code": "not_found"}})
 
             def do_POST(self):
@@ -128,6 +130,14 @@ class FakeBackend:
                 if self.path == "/agent/heartbeat":
                     backend.heartbeats += 1
                     return self._reply(200, {"data": {"status": "ok", "last_seen_at": "2026-01-01T00:00:00Z"}})
+                if self.path == "/agent/telemetry/discoveries":
+                    payload = json.loads(body)
+                    results = []
+                    for device in payload["devices"]:
+                        is_new = device["device_uid"] not in backend.discovered
+                        backend.discovered[device["device_uid"]] = device
+                        results.append({"device_uid": device["device_uid"], "state": "discovered", "is_new": is_new})
+                    return self._reply(200, {"data": {"devices": results}})
                 if self.path == "/agent/telemetry/samples/bulk":
                     if backend.ingest_status:
                         return self._reply(
@@ -163,7 +173,11 @@ class FakeModbusDevice:
     framing: str = "mbap"
     silent_units: set[int] = field(default_factory=set)  # never answer (dead field device)
     exception_units: dict[int, int] = field(default_factory=dict)  # unit -> exception code
+    # unit -> highest register count accepted in one request (simulates devices refusing merged reads)
+    max_count: dict[int, int] = field(default_factory=dict)
     requests: int = 0
+    request_log: list[tuple[int, int, int, int]] = field(default_factory=list)  # (unit, function, address, count)
+    _writers: set = field(default_factory=set)
 
     async def start(self) -> int:
         self.server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
@@ -171,19 +185,25 @@ class FakeModbusDevice:
 
     async def stop(self) -> None:
         self.server.close()
-        await self.server.wait_closed()
+        for writer in list(self._writers):
+            writer.close()  # wait_closed() waits for open connections (Python 3.12+)
+        await asyncio.wait_for(self.server.wait_closed(), timeout=5)
 
     def _answer(self, unit: int, function: int, address: int, count: int) -> bytes | None:
         self.requests += 1
+        self.request_log.append((unit, function, address, count))
         if unit in self.silent_units:
             return None
         if unit in self.exception_units:
             return bytes([function | 0x80, self.exception_units[unit]])
+        if count > self.max_count.get(unit, 125):
+            return bytes([function | 0x80, 0x02])  # illegal data address
         table = self.registers.get(unit, {})
         values = [table.get(address + offset, 0) for offset in range(count)]
         return bytes([function, 2 * count]) + struct.pack(f">{count}H", *values)
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self._writers.add(writer)
         try:
             while True:
                 if self.framing == "mbap":
@@ -206,6 +226,7 @@ class FakeModbusDevice:
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
         finally:
+            self._writers.discard(writer)
             writer.close()
 
 

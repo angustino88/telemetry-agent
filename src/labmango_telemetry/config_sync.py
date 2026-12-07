@@ -9,7 +9,7 @@ from pathlib import Path
 from .config import (
     ConfigError,
     GatewayConfig,
-    load_config_cache,
+    load_config_cache_entry,
     load_config_file,
     parse_gateway_config,
     save_config_cache,
@@ -32,20 +32,23 @@ class ConfigSync:
         self.origin: str | None = None
         self.last_error: str | None = None
         self.server_endpoint_missing = False
+        self.etag: str | None = None  # opaque server validator of the active server config
         self._file_mtime: float | None = None
 
     def load_cached(self) -> None:
-        cached = load_config_cache(self.settings.state_dir)
+        cached = load_config_cache_entry(self.settings.state_dir)
         if cached is not None:
-            self.current, self.origin = cached
+            self.current, self.origin, self.etag = cached
             log.info("Loaded cached config version %s (%s)", self.current.config_version, self.origin)
 
-    def _set(self, config: GatewayConfig, origin: str) -> bool:
+    def _set(self, config: GatewayConfig, origin: str, etag: str | None = None) -> bool:
         changed = self.current is None or config.raw != self.current.raw or origin != self.origin
-        self.current, self.origin = config, origin
+        etag_changed = etag != self.etag
+        self.current, self.origin, self.etag = config, origin, etag
         self.last_error = None
+        if changed or etag_changed:
+            save_config_cache(self.settings.state_dir, config, origin, etag)
         if changed:
-            save_config_cache(self.settings.state_dir, config, origin)
             log.info(
                 "Config version %s from %s: %d sources, %d channels, poll %ss, push %ss",
                 config.config_version,
@@ -77,8 +80,8 @@ class ConfigSync:
         if mode == "file" or self.client is None:
             return self._from_file(local) if local else False
         headers = {}
-        if self.current is not None and self.origin == ORIGIN_SERVER:
-            headers["If-None-Match"] = f'"{self.current.config_version}"'
+        if self.current is not None and self.origin == ORIGIN_SERVER and self.etag:
+            headers["If-None-Match"] = self.etag
         try:
             response = await asyncio.to_thread(self.client.get_json, CONFIG_PATH, headers=headers)
         except TransportError as error:
@@ -91,7 +94,8 @@ class ConfigSync:
         if response.status == 200:
             self.server_endpoint_missing = False
             try:
-                return self._set(parse_gateway_config(response.json()), ORIGIN_SERVER)
+                config = parse_gateway_config(response.json())
+                return self._set(config, ORIGIN_SERVER, response.headers.get("etag"))
             except ConfigError as error:
                 self.last_error = f"server config invalid: {error}"
                 log.error("Server config rejected: %s", error)

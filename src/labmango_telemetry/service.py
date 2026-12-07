@@ -20,6 +20,8 @@ from . import __version__
 from .adapters import SourceAdapter, UnsupportedSourceAdapter, create_adapters
 from .config import GatewayConfig, SourceConfig
 from .config_sync import ConfigSync
+from .discovery import report as report_discoveries
+from .discovery import report_payload, scan_network
 from .http import BackendClient, TransportError
 from .identity import Identity, write_private_json
 from .outbox import OUTBOX_FILE, Outbox
@@ -80,7 +82,9 @@ class Service:
             max_age_s=settings.outbox_max_age_s,
         )
         self.config_sync = ConfigSync(settings, self.client)
-        self.adapters: dict[str, SourceAdapter] = create_adapters(verify_mac=settings.verify_source_mac)
+        self.adapters: dict[str, SourceAdapter] = create_adapters(
+            verify_mac=settings.verify_source_mac, max_register_gap=settings.modbus_max_register_gap
+        )
         self.uploader = Uploader(
             self.client,
             self.outbox,
@@ -90,6 +94,7 @@ class Service:
         )
         self.sources: dict[str, SourceHealth] = {}
         self.heartbeat: dict[str, object] = {}
+        self.discovery: dict[str, object] = {}
         self.clock_skew_s: float | None = None
         self.started_at = time.time()
         self._stop = asyncio.Event()
@@ -131,6 +136,8 @@ class Service:
             asyncio.create_task(self._heartbeat_loop(), name="heartbeat"),
             asyncio.create_task(self._status_loop(), name="status"),
         ]
+        if self.settings.discovery_networks:
+            tasks.append(asyncio.create_task(self._discovery_loop(), name="discovery"))
         try:
             await self._stop.wait()
         finally:
@@ -252,6 +259,38 @@ class Service:
 
     # Status ---------------------------------------------------------------------------------------------
 
+    # Discovery ------------------------------------------------------------------------------------------
+
+    async def _discovery_loop(self) -> None:
+        while not self._stop.is_set():
+            entry: dict[str, object] = {"at": time.time()}
+            try:
+                found = []
+                for network in self.settings.discovery_networks:
+                    found += await scan_network(network, port=self.settings.discovery_port)
+                devices = report_payload(found)
+                entry.update(found=len(found), reportable=len(devices))
+                if devices:
+                    responses = await asyncio.to_thread(report_discoveries, self.client, devices)
+                    new = sum(
+                        1
+                        for response in responses
+                        if response.ok
+                        for item in (response.data or {}).get("devices", [])
+                        if item.get("is_new")
+                    )
+                    failed = [response.status for response in responses if not response.ok]
+                    entry.update(new=new, failed_statuses=failed)
+                    if failed:
+                        log.warning("Discovery report answered HTTP %s", failed)
+                    elif new:
+                        log.info("Discovery reported %d new device(s) for staff to claim", new)
+            except TransportError as error:
+                entry["error"] = str(error)
+                log.warning("Discovery report failed: %s", error)
+            self.discovery = entry
+            await self._sleep(self.settings.discovery_interval_s)
+
     async def _status_loop(self) -> None:
         while not self._stop.is_set():
             snapshot = self.status()  # built on the loop; only the file write runs in a thread
@@ -288,6 +327,7 @@ class Service:
                 "counters": self.outbox.counters(),
             },
             "sources": {uid: vars(health) for uid, health in self.sources.items()},
+            "discovery": self.discovery,
         }
 
     def _write_status(self, snapshot: dict[str, object] | None = None) -> None:

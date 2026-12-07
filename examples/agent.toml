@@ -17,4 +17,10 @@
 # http_timeout_s = 15
 # ca_bundle = "/etc/ssl/certs/labmango-ca.pem"
 # verify_source_mac = true        # compare a source's MAC device_uid with the ARP table
+# modbus_max_register_gap = 8     # merge reads of one device across gaps of up to N registers (0 = contiguous only)
+
+# Automatic discovery: scan these subnets for the Modbus port and report devices to Lab Mango as "discovered".
+# discovery_networks = ["192.168.50.0/24"]
+# discovery_interval_s = 3600
+# discovery_port = 502
 # log_level = "INFO"

@@ -159,15 +159,26 @@ def load_config_file(path: Path) -> GatewayConfig:
         raise ConfigError(f"{path}: invalid JSON ({error}).") from error
 
 
-def save_config_cache(state_dir: Path, config: GatewayConfig, origin: str) -> None:
-    write_private_json(state_dir / CONFIG_CACHE_FILE, {"origin": origin, "data": config.raw})
+def save_config_cache(state_dir: Path, config: GatewayConfig, origin: str, etag: str | None = None) -> None:
+    write_private_json(state_dir / CONFIG_CACHE_FILE, {"origin": origin, "etag": etag, "data": config.raw})
 
 
 def load_config_cache(state_dir: Path) -> tuple[GatewayConfig, str] | None:
+    cached = load_config_cache_entry(state_dir)
+    return (cached[0], cached[1]) if cached else None
+
+
+def load_config_cache_entry(state_dir: Path) -> tuple[GatewayConfig, str, str | None] | None:
+    """Cached config, its origin and the server ETag it came with."""
     path = state_dir / CONFIG_CACHE_FILE
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
-        return parse_gateway_config(document["data"]), str(document.get("origin", "cache"))
+        etag = document.get("etag")
+        return (
+            parse_gateway_config(document["data"]),
+            str(document.get("origin", "cache")),
+            etag if isinstance(etag, str) else None,
+        )
     except FileNotFoundError:
         return None
     except (ValueError, KeyError, TypeError) as error:

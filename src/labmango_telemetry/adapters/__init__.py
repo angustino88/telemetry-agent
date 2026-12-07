@@ -6,8 +6,8 @@ from .base import PollResult, SourceAdapter, UnsupportedSourceAdapter
 from .modbus_tcp import ModbusTcpAdapter
 
 
-def create_adapters(*, verify_mac: bool = True) -> dict[str, SourceAdapter]:
-    return {ModbusTcpAdapter.kind: ModbusTcpAdapter(verify_mac=verify_mac)}
+def create_adapters(*, verify_mac: bool = True, max_register_gap: int = 8) -> dict[str, SourceAdapter]:
+    return {ModbusTcpAdapter.kind: ModbusTcpAdapter(verify_mac=verify_mac, max_register_gap=max_register_gap)}
 
 
 __all__ = ["ModbusTcpAdapter", "PollResult", "SourceAdapter", "UnsupportedSourceAdapter", "create_adapters"]

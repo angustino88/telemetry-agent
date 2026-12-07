@@ -12,8 +12,12 @@ This document records how the collector implements them and what is still open.
 | `POST /agent/enrollments` | implemented | `enroll` |
 | `POST /agent/heartbeat` | implemented | every 60 s |
 | `POST /agent/telemetry/samples/bulk` | implemented (`core/agents/api/telemetry.py`) | uploader |
-| `GET /agent/telemetry/config` | **not implemented** (proposal slice 3) | implemented to §7.1; `404` falls back to `local_config` |
-| `POST /agent/telemetry/discoveries` | **not implemented** | not implemented |
+| `GET /agent/telemetry/config` | implemented on lab-mango branch `claude/telemetry-agent-repo-8n9ikw` (slice 3) | config sync with server `ETag`; `404` falls back to `local_config` |
+| `POST /agent/telemetry/discoveries` | implemented on the same branch | `discover network --report`, periodic scan |
+
+Verified end to end on 2026-12-07: this agent against the real Django backend (that branch, PostgreSQL 16) and a
+simulated converter: enrollment, signed heartbeat, config download and `304`, polling, ingest (values stored in
+`TelemetryLatest`, station conditions computed), `config_version_applied`, and a discovery report.
 
 Wire limits taken from the backend source: ≤ 500 operations per batch, ≤ 200 readings per operation, body
 ≤ 256 KiB (`ObservationSignatureAuthentication`), value `DecimalField(max_digits=14, decimal_places=4)`,
@@ -32,6 +36,7 @@ heartbeat, status ───┘
 
 - `identity.py` — key, enrollment proof, request signing. Byte layouts mirror `core/agents/application.py`.
 - `config.py`, `config_sync.py` — config document, ETag refresh, file fallback, cache.
+- `discovery.py` — subnet scan (port + ARP MAC), unit-ID scan, report. `bench.py` — profile bench test.
 - `adapters/` — one adapter per source kind (`poll(source, config) -> readings`). Unknown kinds report
   `error` on every channel so staff can see the gateway needs an update.
 - `profiles.py` — read map validation and decoding, mirroring the backend's `validate_modbus_read_map`.
@@ -52,8 +57,13 @@ heartbeat, status ───┘
 
 ## Open points
 
-- `GET /agent/telemetry/config` and discovery are backend slice 3. The config response shape here follows
-  §7.1 exactly; if the final contract differs, only `config.py` changes.
+- Backend slice 3 (config, discovery) is on a lab-mango branch awaiting review (T2: API contract). Differences
+  from the proposal: `scope` is `{id, name, type}`; the `ETag` is a document hash, not the bare version; discovery
+  `probe` findings are not stored (needs a migration); `request-scan` (staff asking a gateway to scan) is not built.
+- Read coalescing assumes devices tolerate reading unmapped registers inside a gap; one that refuses gets an
+  exception, and the adapter then reads that unit register by register for the life of the process.
+- `discover units` treats any Modbus reply as "a device answers here". Some converters answer for every unit ID
+  themselves; check suspicious results against the wiring.
 - The example config's register maps are placeholders until the bench test (proposal §13.7). The ES35-SW
   humidity register in `examples/gateway-config.json` is set to 1 (the proposal's placeholder reused 0).
 - `Idempotency-Key` batch replay (§7.1) is not sent; per-sample `sample_id` deduplication already makes

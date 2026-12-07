@@ -118,3 +118,79 @@ def test_mac_conflict(tmp_path):
     assert mac_conflict("A4:CF:12:9B:00:35", "192.168.50.22", table) == "de:ad:be:ef:00:01"
     assert mac_conflict("A4:CF:12:9B:00:35", "192.168.50.99", table) is None
     assert mac_conflict("serial-123", "192.168.50.22", table) is None
+
+
+# Read coalescing ----------------------------------------------------------------------------------------------
+
+
+def _plans(entries, unit_id=1):
+    from labmango_telemetry.adapters.modbus_tcp import ChannelPlan
+    from labmango_telemetry.config import ChannelConfig
+    from labmango_telemetry.profiles import parse_read_entry
+
+    return [
+        ChannelPlan(ChannelConfig(index, "m", {"unit_id": unit_id}, "p"), unit_id=unit_id, spec=parse_read_entry(entry))
+        for index, entry in enumerate(entries, start=1)
+    ]
+
+
+def test_plan_blocks_merges_within_gap_and_splits_beyond():
+    from labmango_telemetry.adapters.modbus_tcp import plan_blocks
+
+    plans = _plans(
+        [
+            {"function_code": 3, "register": 0, "type": "int16"},
+            {"function_code": 3, "register": 1, "type": "uint16"},  # contiguous
+            {"function_code": 3, "register": 0, "type": "int16"},  # identical
+            {"function_code": 3, "register": 6, "type": "float32"},  # gap of 4
+            {"function_code": 3, "register": 30, "type": "int16"},  # far away
+            {"function_code": 4, "register": 0, "type": "int16"},  # other function code
+        ]
+    )
+    blocks = plan_blocks(plans, max_gap=8)
+    assert [(b.function_code, b.start, b.count, len(b.members)) for b in blocks] == [
+        (3, 0, 8, 4),
+        (3, 30, 1, 1),
+        (4, 0, 1, 1),
+    ]
+    contiguous_only = plan_blocks(plans, max_gap=0)
+    assert [(b.start, b.count) for b in contiguous_only if b.function_code == 3] == [(0, 2), (6, 2), (30, 1)]
+    no_merge = plan_blocks(plans, max_gap=8, no_merge={(1, 3)})
+    assert [(b.start, b.count) for b in no_merge if b.function_code == 3] == [(0, 1), (1, 1), (6, 2), (30, 1)]
+
+
+def test_plan_blocks_respects_request_limit():
+    from labmango_telemetry.adapters.modbus_tcp import plan_blocks
+
+    plans = _plans([{"function_code": 3, "register": r, "type": "int16"} for r in range(0, 200, 4)])
+    blocks = plan_blocks(plans, max_gap=8)
+    assert all(block.count <= 125 for block in blocks) and len(blocks) == 2
+
+
+def test_probe_temperature_and_humidity_come_from_one_request():
+    device = FakeModbusDevice({1: dict(enumerate(float_words(1.0))), 2: {0: 241, 1: 552}})
+    result = poll(device)
+    assert as_dict(result)[103] == ("ok", "55.2")
+    assert sorted(device.request_log) == [(1, 3, 0, 2), (2, 3, 0, 2)]
+
+
+def test_device_refusing_merged_read_falls_back_to_single_reads():
+    async def scenario():
+        device = FakeModbusDevice({2: {0: 241, 1: 552}}, max_count={2: 1})
+        port = await device.start()
+        config = config_for(port)
+        adapter = ModbusTcpAdapter(verify_mac=False)
+        try:
+            first = await adapter.poll(config.sources[0], config)
+            device.request_log.clear()
+            second = await adapter.poll(config.sources[0], config)
+        finally:
+            await adapter.close()
+            await device.stop()
+        return first, second, device.request_log
+
+    first, second, log = asyncio.run(scenario())
+    for result in (first, second):
+        assert as_dict(result)[102] == ("ok", "24.1") and as_dict(result)[103] == ("ok", "55.2")
+    # The second cycle no longer tries the merged read for unit 2.
+    assert [entry for entry in log if entry[0] == 2] == [(2, 3, 0, 1), (2, 3, 1, 1)]

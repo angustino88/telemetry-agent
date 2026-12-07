@@ -73,6 +73,35 @@ def build_parser() -> argparse.ArgumentParser:
     for action in ("start", "stop", "uninstall"):
         service_commands.add_parser(action)
 
+    bench = commands.add_parser("bench", help="bench-test a draft device profile against one field device")
+    bench.add_argument("--host", required=True, help="converter or device IP")
+    bench.add_argument("--port", type=int, default=502)
+    bench.add_argument("--framing", choices=("mbap", "rtu_over_tcp"), default="mbap")
+    bench.add_argument("--unit", type=int, required=True, help="unit ID (RS485 address) of the field device")
+    bench.add_argument("--profile", type=Path, required=True, help="draft profile JSON (Lab Mango body or read map)")
+    bench.add_argument("--samples", type=int, default=3)
+    bench.add_argument("--interval", type=float, default=1.0, help="seconds between samples")
+    bench.add_argument("--timeout", type=float, default=1.0)
+    bench.add_argument("--expect", action="append", default=[], help="reference value, e.g. temperature_c=24.1")
+    bench.add_argument("--tolerance", type=float, default=2.0, help="allowed deviation in percent (default 2)")
+    bench.add_argument("--output", type=Path, help="write the JSON bench record here")
+
+    discover = commands.add_parser("discover", help="find Modbus devices (prints; --report sends to Lab Mango)")
+    discover_commands = discover.add_subparsers(dest="discover_action", required=True)
+    network = discover_commands.add_parser("network", help="scan a subnet for hosts with the Modbus port open")
+    network.add_argument("cidr", help="e.g. 192.168.50.0/24")
+    network.add_argument("--port", type=int, default=502)
+    network.add_argument("--timeout", type=float, default=0.5, help="seconds per connect attempt")
+    network.add_argument("--report", action="store_true", help="report devices with a MAC as discovered")
+    units = discover_commands.add_parser("units", help="find which unit IDs answer behind one converter")
+    units.add_argument("--host", required=True)
+    units.add_argument("--port", type=int, default=502)
+    units.add_argument("--framing", choices=("mbap", "rtu_over_tcp"), default="mbap")
+    units.add_argument("--units", default="1-32", help="IDs to try, e.g. 1-32,100 (default 1-32)")
+    units.add_argument("--register", type=int, default=0, help="register to read (any reply counts)")
+    units.add_argument("--function", type=int, choices=(3, 4), default=3)
+    units.add_argument("--timeout", type=float, default=0.3, help="seconds per unit ID")
+
     unenroll = commands.add_parser("unenroll", help="delete the local identity and queued data")
     unenroll.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     return parser
@@ -228,7 +257,7 @@ def cmd_config_show(settings: Settings) -> int:
 
 
 async def _poll_once(config: GatewayConfig, settings: Settings, only: str | None) -> list[dict]:
-    adapters = create_adapters(verify_mac=settings.verify_source_mac)
+    adapters = create_adapters(verify_mac=settings.verify_source_mac, max_register_gap=settings.modbus_max_register_gap)
     output = []
     try:
         for source in config.sources:
@@ -291,6 +320,97 @@ def cmd_service(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bench(args: argparse.Namespace) -> int:
+    from .bench import BenchError, bench_record, format_table, load_draft, parse_expectations, run_bench
+
+    try:
+        if not 1 <= args.unit <= 247 or args.samples < 1:
+            raise BenchError("--unit must be 1-247 and --samples at least 1.")
+        key, read_map = load_draft(args.profile)
+        records = asyncio.run(
+            run_bench(
+                host=args.host,
+                port=args.port,
+                framing=args.framing,
+                unit_id=args.unit,
+                read_map=read_map,
+                samples=args.samples,
+                interval_s=args.interval,
+                timeout_s=args.timeout,
+                expected=parse_expectations(args.expect),
+                tolerance_percent=args.tolerance,
+            )
+        )
+    except BenchError as error:
+        print(error, file=sys.stderr)
+        return 2
+    print(format_table(records))
+    record = bench_record(
+        host=args.host, port=args.port, framing=args.framing, unit_id=args.unit, profile_key=key, records=records
+    )
+    if args.output:
+        args.output.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        print(f"Bench record written to {args.output}")
+    if any(item.errors and not item.raw for item in records):
+        return 1
+    return 0 if record["all_passed"] in (True, None) else 1
+
+
+def cmd_discover(args: argparse.Namespace, settings: Settings) -> int:
+    from .discovery import parse_units, report, report_payload, scan_network, scan_units
+
+    if args.discover_action == "units":
+        try:
+            unit_ids = parse_units(args.units)
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
+        scan = asyncio.run(
+            scan_units(
+                args.host,
+                port=args.port,
+                framing=args.framing,
+                units=unit_ids,
+                register=args.register,
+                function_code=args.function,
+                timeout=args.timeout,
+            )
+        )
+        _print_json({"host": scan.host, "port": scan.port, "answered": scan.answered, "silent": scan.silent})
+        return 0
+    try:
+        found = asyncio.run(scan_network(args.cidr, port=args.port, timeout=args.timeout))
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
+    _print_json([{"address": item.address, "mac": item.mac} for item in found])
+    if not args.report:
+        return 0
+    devices = report_payload(found)
+    skipped = len(found) - len(devices)
+    if skipped:
+        print(
+            f"{skipped} host(s) without a MAC in the ARP table are not reported (not on this network).", file=sys.stderr
+        )
+    if not devices:
+        return 0
+    identity = _identity_or_exit(settings)
+    client = BackendClient(
+        identity.base_url, identity=identity, timeout=settings.http_timeout_s, ca_bundle=settings.ca_bundle
+    )
+    try:
+        responses = report(client, devices)
+    except TransportError as error:
+        print(f"Backend unreachable: {error}", file=sys.stderr)
+        return EXIT_UNREACHABLE
+    for response in responses:
+        if not response.ok:
+            print(f"Report answered HTTP {response.status} {response.error_code or ''}".rstrip(), file=sys.stderr)
+            return 1
+        _print_json(response.data)
+    return 0
+
+
 def cmd_unenroll(args: argparse.Namespace, settings: Settings) -> int:
     identity = Identity.load(settings.state_dir)
     if identity is None:
@@ -338,6 +458,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_poll(args, settings)
     if args.command == "service":
         return cmd_service(args)
+    if args.command == "bench":
+        return cmd_bench(args)
+    if args.command == "discover":
+        return cmd_discover(args, settings)
     if args.command == "unenroll":
         return cmd_unenroll(args, settings)
     return 2
