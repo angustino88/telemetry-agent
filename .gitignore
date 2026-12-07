@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+# Local state: identity keys, outbox, caches. Never commit.
+state/
+*.sqlite
+identity.json

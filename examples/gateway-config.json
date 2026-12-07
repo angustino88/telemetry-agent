@@ -1,0 +1,27 @@
+{"data": {
+  "config_version": 17, "scope": {"type": "room", "id": 3},
+  "poll_interval_s": 10, "push_interval_s": 10,
+  "sources": [
+    {"device_uid": "A4:CF:12:9B:00:21", "kind": "modbus_tcp",
+     "settings": {"network_host": "192.168.50.21", "port": 502, "framing": "mbap",
+                  "serialize_requests": true, "request_timeout_ms": 800},
+     "channels": [
+       {"channel_id": 101, "metric": "power_w",          "address": {"unit_id": 1}, "profile": "chint_ddsu666@1"},
+       {"channel_id": 102, "metric": "temperature_c",    "address": {"unit_id": 2}, "profile": "es35_sw@1"},
+       {"channel_id": 103, "metric": "humidity_percent", "address": {"unit_id": 2}, "profile": "es35_sw@1"}]},
+    {"device_uid": "A4:CF:12:9B:00:35", "kind": "modbus_tcp",
+     "settings": {"network_host": "192.168.50.22", "port": 502, "framing": "mbap",
+                  "serialize_requests": true, "request_timeout_ms": 800},
+     "channels": [
+       {"channel_id": 201, "metric": "temperature_c",    "address": {"unit_id": 1}, "profile": "es35_sw@1"},
+       {"channel_id": 202, "metric": "humidity_percent", "address": {"unit_id": 1}, "profile": "es35_sw@1"},
+       {"channel_id": 203, "metric": "power_w",          "address": {"unit_id": 2}, "profile": "chint_ddsu666@1"}]}
+  ],
+  "profiles": {
+    "chint_ddsu666@1": {"protocol": "modbus", "read_map": {
+      "power_w": {"function_code": 3, "register": 0, "words": 2, "type": "float32", "word_order": "big", "scale": 1}}},
+    "es35_sw@1": {"protocol": "modbus", "read_map": {
+      "temperature_c":    {"function_code": 3, "register": 0, "words": 1, "type": "int16", "scale": 0.1},
+      "humidity_percent": {"function_code": 3, "register": 1, "words": 1, "type": "uint16", "scale": 0.1}}}
+  }
+}}

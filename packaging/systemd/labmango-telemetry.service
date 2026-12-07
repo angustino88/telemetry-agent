@@ -1,0 +1,32 @@
+[Unit]
+Description=Lab Mango telemetry gateway collector
+Documentation=https://github.com/angustino88/telemetry-agent
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=simple
+ExecStart=/opt/labmango-telemetry/.venv/bin/labmango-telemetry run
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+DynamicUser=yes
+StateDirectory=labmango-telemetry
+StateDirectoryMode=0700
+ConfigurationDirectory=labmango-telemetry
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
