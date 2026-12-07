@@ -87,7 +87,7 @@ def run_service(settings, identity, seconds):
 def converter_config(port, version=17):
     document = json.loads((EXAMPLES / "gateway-config.json").read_text())["data"]
     source = document["sources"][0]
-    source["settings"].update(network_host="127.0.0.1", port=port, request_timeout_ms=300)
+    source["settings"].update(host="127.0.0.1", port=port, request_timeout_ms=300)
     document.update(config_version=version, sources=[source], poll_interval_s=1, push_interval_s=1)
     return document
 
@@ -180,3 +180,26 @@ def test_service_reports_discovered_devices(backend, tmp_path, monkeypatch):
     assert backend.discovered["A4:CF:12:9B:00:42"]["address"] == f"127.0.0.1:{port}"
     status = json.loads((tmp_path / "state" / "status.json").read_text())
     assert status["discovery"]["new"] == 1
+
+
+def test_service_answers_staff_scan_requests_with_a_probe(backend, tmp_path):
+    _device, port, loop = start_device()  # units 1 and 2 hold registers; the fake answers every unit
+    backend.config = converter_config(port)
+    backend.config["scans"] = [{"device_uid": "A4:CF:12:9B:00:21", "kind": "modbus_tcp", "address": "127.0.0.1"}]
+    assert enroll(backend, tmp_path / "state") == 0
+    settings = Settings(
+        state_dir=tmp_path / "state",
+        heartbeat_interval_s=30,
+        verify_source_mac=False,
+        config_refresh_s=1,
+        scan_units="1-4",
+        scan_timeout_s=0.2,
+    )
+    run_service(settings, Identity.load(tmp_path / "state"), 3.0)
+    loop.call_soon_threadsafe(loop.stop)
+    reported = backend.discovered["A4:CF:12:9B:00:21"]
+    # Port comes from the source's settings because the scan address is a bare host.
+    assert reported["probe"] == {"unit_ids": [1, 2, 3, 4]} and reported["address"] == f"127.0.0.1:{port}"
+    assert backend.config["scans"] == []  # the backend cleared the request; it was answered once
+    status = json.loads((tmp_path / "state" / "status.json").read_text())
+    assert status["last_scan"]["unit_ids"] == [1, 2, 3, 4]

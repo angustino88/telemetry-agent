@@ -106,6 +106,11 @@ def plan_blocks(
     return blocks
 
 
+def source_host(settings: dict) -> str:
+    """The source's address. Lab Mango sends `host`; `network_host` (the proposal's name) is still read."""
+    return str(settings.get("host") or settings.get("network_host") or "")
+
+
 class ModbusTcpAdapter:
     kind = KIND
 
@@ -119,7 +124,7 @@ class ModbusTcpAdapter:
 
     def _client(self, source: SourceConfig) -> ModbusTcpClient:
         settings = source.settings
-        host = str(settings.get("network_host", ""))
+        host = source_host(settings)
         port = int(settings.get("port", 502))
         framing = str(settings.get("framing", "mbap"))
         timeout = max(0.05, min(30.0, float(settings.get("request_timeout_ms", 800)) / 1000))
@@ -135,9 +140,9 @@ class ModbusTcpAdapter:
         return client
 
     async def poll(self, source: SourceConfig, config: GatewayConfig) -> PollResult:
-        if not source.settings.get("network_host"):
+        if not source_host(source.settings):
             return PollResult(
-                [Reading(c.channel_id, STATUS_ERROR) for c in source.channels], error="settings.network_host missing"
+                [Reading(c.channel_id, STATUS_ERROR) for c in source.channels], error="settings.host missing"
             )
         try:
             client = self._client(source)

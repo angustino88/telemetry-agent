@@ -51,6 +51,15 @@ class ProfileConfig:
     read_map: dict[str, Any]
 
 
+@dataclass(frozen=True, slots=True)
+class ScanRequest:
+    """Staff asked this gateway to probe a source (backend `scans`); answered through discovery with `probe`."""
+
+    device_uid: str
+    kind: str
+    address: str  # a host, or "host:port" as last seen
+
+
 @dataclass(frozen=True)
 class GatewayConfig:
     config_version: int
@@ -59,6 +68,7 @@ class GatewayConfig:
     scope: dict[str, Any] | None = None
     sources: tuple[SourceConfig, ...] = ()
     profiles: dict[str, ProfileConfig] = field(default_factory=dict)
+    scans: tuple[ScanRequest, ...] = ()
     raw: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
     @property
@@ -140,6 +150,19 @@ def parse_gateway_config(document: Any) -> GatewayConfig:
             SourceConfig(device_uid=uid, kind=str(item.get("kind", "")), settings=settings, channels=tuple(channels))
         )
 
+    scans: list[ScanRequest] = []
+    raw_scans = document.get("scans") or []
+    if not isinstance(raw_scans, list):
+        raise ConfigError("scans must be a list.")
+    for index, item in enumerate(raw_scans):
+        if not isinstance(item, dict) or not isinstance(item.get("device_uid"), str) or not item["device_uid"]:
+            raise ConfigError(f"scans[{index}] needs a device_uid.")
+        scans.append(
+            ScanRequest(
+                device_uid=item["device_uid"], kind=str(item.get("kind", "")), address=str(item.get("address", ""))
+            )
+        )
+
     scope = document.get("scope")
     return GatewayConfig(
         config_version=version,
@@ -148,6 +171,7 @@ def parse_gateway_config(document: Any) -> GatewayConfig:
         scope=scope if isinstance(scope, dict) else None,
         sources=tuple(sources),
         profiles=profiles,
+        scans=tuple(scans),
         raw=document,
     )
 

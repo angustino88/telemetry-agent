@@ -108,7 +108,7 @@ def test_cli_discover_network_reports_to_backend(tmp_path, monkeypatch, capsys):
         )
         assert code == 0
         assert backend.discovered["A4:CF:12:9B:00:77"]["address"] == f"127.0.0.1:{holder['port']}"
-        assert '"is_new": true' in capsys.readouterr().out
+        assert '"status": "discovered"' in capsys.readouterr().out
     finally:
         loop.call_soon_threadsafe(holder["event"].set)
         backend.stop()
@@ -136,3 +136,26 @@ def test_cli_discover_units(capsys):
         assert json.loads(capsys.readouterr().out)["answered"] == {"7": "registers"}
     finally:
         loop.call_soon_threadsafe(holder["event"].set)
+
+
+def test_split_address_and_reply_counting():
+    from labmango_telemetry.discovery import count_new, rejected, split_address
+    from labmango_telemetry.http import Response
+
+    assert split_address("192.168.50.21") == ("192.168.50.21", 502)
+    assert split_address("192.168.50.21:1502") == ("192.168.50.21", 1502)
+    assert split_address("[fe80::1]:502") == ("fe80::1", 502)
+    reply = {
+        "data": {
+            "results": [
+                {"device_uid": "A", "status": "discovered", "errors": []},
+                {"device_uid": "B", "status": "known", "errors": []},
+                {"device_uid": "C", "status": "rejected", "errors": [{"code": "probe_too_large"}]},
+            ]
+        }
+    }
+    responses = [Response(200, json.dumps(reply).encode())]
+    assert count_new(responses) == 1
+    assert rejected(responses) == ["C: probe_too_large"]
+    older = Response(200, b'{"data": {"devices": [{"device_uid": "A", "is_new": true}]}}')
+    assert count_new([older]) == 1

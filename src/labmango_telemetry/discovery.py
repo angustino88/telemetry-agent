@@ -154,3 +154,42 @@ def report(client: BackendClient, devices: list[dict[str, Any]]) -> list[Respons
         chunk = devices[start : start + MAX_REPORT_DEVICES]
         responses.append(client.post_json(DISCOVERIES_PATH, {"devices": chunk}))
     return responses
+
+
+def split_address(address: str, default_port: int = 502) -> tuple[str, int]:
+    """``"192.168.50.21"`` or ``"192.168.50.21:502"`` (IPv6 as ``[::1]:502``) → host and port."""
+    text = address.strip()
+    if text.startswith("["):
+        host, _, rest = text[1:].partition("]")
+        return host, int(rest.removeprefix(":") or default_port)
+    if text.count(":") == 1:
+        host, _, port = text.partition(":")
+        return host, int(port)
+    return text, default_port
+
+
+def count_new(responses: list[Response]) -> int:
+    """Devices a discovery report created. Accepts the backend's `results[].status` and the older
+    `devices[].is_new` reply."""
+    new = 0
+    for response in responses:
+        data = response.data if response.ok and isinstance(response.data, dict) else {}
+        for item in data.get("results") or []:
+            new += isinstance(item, dict) and item.get("status") == "discovered"
+        for item in data.get("devices") or []:
+            new += isinstance(item, dict) and bool(item.get("is_new"))
+    return new
+
+
+def rejected(responses: list[Response]) -> list[str]:
+    """`device_uid: codes` for every device the backend rejected."""
+    out = []
+    for response in responses:
+        data = response.data if response.ok and isinstance(response.data, dict) else {}
+        for item in data.get("results") or []:
+            if isinstance(item, dict) and item.get("status") == "rejected":
+                codes = ",".join(
+                    str(error.get("code")) for error in item.get("errors") or [] if isinstance(error, dict)
+                )
+                out.append(f"{item.get('device_uid')}: {codes or 'rejected'}")
+    return out

@@ -18,10 +18,10 @@ from datetime import UTC, datetime
 
 from . import __version__
 from .adapters import SourceAdapter, UnsupportedSourceAdapter, create_adapters
-from .config import GatewayConfig, SourceConfig
+from .config import GatewayConfig, ScanRequest, SourceConfig
 from .config_sync import ConfigSync
+from .discovery import count_new, parse_units, rejected, report_payload, scan_network, scan_units, split_address
 from .discovery import report as report_discoveries
-from .discovery import report_payload, scan_network
 from .http import BackendClient, TransportError
 from .identity import Identity, write_private_json
 from .outbox import OUTBOX_FILE, Outbox
@@ -95,6 +95,9 @@ class Service:
         self.sources: dict[str, SourceHealth] = {}
         self.heartbeat: dict[str, object] = {}
         self.discovery: dict[str, object] = {}
+        self.last_scan: dict[str, object] = {}
+        self._scans_done: set[tuple[str, str]] = set()
+        self._scan_task: asyncio.Task | None = None
         self.clock_skew_s: float | None = None
         self.started_at = time.time()
         self._stop = asyncio.Event()
@@ -142,6 +145,8 @@ class Service:
             await self._stop.wait()
         finally:
             log.info("Stopping")
+            if self._scan_task is not None:
+                tasks.append(self._scan_task)
             for task in [*tasks, *self._pollers.values()]:
                 task.cancel()
             await asyncio.gather(*tasks, *self._pollers.values(), return_exceptions=True)
@@ -172,6 +177,8 @@ class Service:
             self._refresh_now.clear()
             if await self.config_sync.refresh() and self.config_sync.current is not None:
                 await self._restart_pollers(self.config_sync.current)
+            if self.config_sync.current is not None:
+                self._schedule_scans(self.config_sync.current)
             await self._sleep(self.settings.config_refresh_s, self._refresh_now)
 
     async def _restart_pollers(self, config: GatewayConfig) -> None:
@@ -261,6 +268,58 @@ class Service:
 
     # Discovery ------------------------------------------------------------------------------------------
 
+    def _schedule_scans(self, config: GatewayConfig) -> None:
+        """Answer staff scan requests once each (the backend drops a request when its probe arrives)."""
+        pending = {(scan.device_uid, scan.address) for scan in config.scans}
+        self._scans_done &= pending  # a request made again later is scanned again
+        todo = [scan for scan in config.scans if (scan.device_uid, scan.address) not in self._scans_done]
+        if todo and (self._scan_task is None or self._scan_task.done()):
+            self._scan_task = asyncio.create_task(self._run_scans(todo, config), name="scans")
+
+    async def _run_scans(self, scans: list[ScanRequest], config: GatewayConfig) -> None:
+        by_uid = {source.device_uid: source for source in config.sources}
+        for scan in scans:
+            entry: dict[str, object] = {"device_uid": scan.device_uid, "started_at": time.time()}
+            if scan.kind != "modbus_tcp":
+                log.warning("Scan of %s skipped: kind %r is not supported", scan.device_uid, scan.kind)
+                self._scans_done.add((scan.device_uid, scan.address))
+                continue
+            source = by_uid.get(scan.device_uid)
+            settings = source.settings if source is not None else {}
+            try:
+                host, port = split_address(scan.address, int(settings.get("port", 502)))
+                units = parse_units(self.settings.scan_units)
+            except ValueError as error:
+                log.warning("Scan of %s skipped: %s", scan.device_uid, error)
+                self._scans_done.add((scan.device_uid, scan.address))
+                continue
+            log.info("Scanning %s at %s:%s for unit IDs %s", scan.device_uid, host, port, self.settings.scan_units)
+            result = await scan_units(
+                host,
+                port=port,
+                framing=str(settings.get("framing", "mbap")),
+                units=units,
+                timeout=self.settings.scan_timeout_s,
+            )
+            probe = {"unit_ids": sorted(result.answered)}
+            device = {"kind": scan.kind, "device_uid": scan.device_uid, "address": f"{host}:{port}", "probe": probe}
+            try:
+                responses = await asyncio.to_thread(report_discoveries, self.client, [device])
+            except TransportError as error:
+                entry["error"] = str(error)
+                log.warning("Scan result for %s not delivered: %s; will retry", scan.device_uid, error)
+                self.last_scan = entry
+                return  # retried on the next config refresh
+            failed = [response.status for response in responses if not response.ok] + rejected(responses)
+            entry.update(unit_ids=probe["unit_ids"], failed=failed)
+            if failed:
+                log.warning("Scan result for %s refused: %s", scan.device_uid, failed)
+            else:
+                log.info("Scan of %s: unit IDs %s answered", scan.device_uid, probe["unit_ids"])
+            self._scans_done.add((scan.device_uid, scan.address))
+            self.last_scan = entry
+        self._refresh_now.set()  # pick up the cleared requests
+
     async def _discovery_loop(self) -> None:
         while not self._stop.is_set():
             entry: dict[str, object] = {"at": time.time()}
@@ -272,14 +331,8 @@ class Service:
                 entry.update(found=len(found), reportable=len(devices))
                 if devices:
                     responses = await asyncio.to_thread(report_discoveries, self.client, devices)
-                    new = sum(
-                        1
-                        for response in responses
-                        if response.ok
-                        for item in (response.data or {}).get("devices", [])
-                        if item.get("is_new")
-                    )
-                    failed = [response.status for response in responses if not response.ok]
+                    new = count_new(responses)
+                    failed = [response.status for response in responses if not response.ok] + rejected(responses)
                     entry.update(new=new, failed_statuses=failed)
                     if failed:
                         log.warning("Discovery report answered HTTP %s", failed)
@@ -328,6 +381,7 @@ class Service:
             },
             "sources": {uid: vars(health) for uid, health in self.sources.items()},
             "discovery": self.discovery,
+            "last_scan": self.last_scan,
         }
 
     def _write_status(self, snapshot: dict[str, object] | None = None) -> None:

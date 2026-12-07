@@ -23,4 +23,6 @@
 # discovery_networks = ["192.168.50.0/24"]
 # discovery_interval_s = 3600
 # discovery_port = 502
+# scan_units = "1-247"            # unit IDs tried when staff request a scan of a device
+# scan_timeout_s = 0.3
 # log_level = "INFO"

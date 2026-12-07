@@ -131,13 +131,21 @@ class FakeBackend:
                     backend.heartbeats += 1
                     return self._reply(200, {"data": {"status": "ok", "last_seen_at": "2026-01-01T00:00:00Z"}})
                 if self.path == "/agent/telemetry/discoveries":
+                    # Shape of lab-mango main: results[] with discovered | refreshed | known | rejected.
                     payload = json.loads(body)
                     results = []
                     for device in payload["devices"]:
-                        is_new = device["device_uid"] not in backend.discovered
+                        known = device["device_uid"] in backend.discovered
                         backend.discovered[device["device_uid"]] = device
-                        results.append({"device_uid": device["device_uid"], "state": "discovered", "is_new": is_new})
-                    return self._reply(200, {"data": {"devices": results}})
+                        if device.get("probe") is not None and backend.config:
+                            backend.config["scans"] = [
+                                scan
+                                for scan in backend.config.get("scans", [])
+                                if scan["device_uid"] != device["device_uid"]
+                            ]
+                        status = "refreshed" if known else "discovered"
+                        results.append({"device_uid": device["device_uid"], "status": status, "errors": []})
+                    return self._reply(200, {"data": {"results": results}})
                 if self.path == "/agent/telemetry/samples/bulk":
                     if backend.ingest_status:
                         return self._reply(

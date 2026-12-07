@@ -12,12 +12,17 @@ This document records how the collector implements them and what is still open.
 | `POST /agent/enrollments` | implemented | `enroll` |
 | `POST /agent/heartbeat` | implemented | every 60 s |
 | `POST /agent/telemetry/samples/bulk` | implemented (`core/agents/api/telemetry.py`) | uploader |
-| `GET /agent/telemetry/config` | implemented on lab-mango branch `claude/telemetry-agent-repo-8n9ikw` (slice 3) | config sync with server `ETag`; `404` falls back to `local_config` |
-| `POST /agent/telemetry/discoveries` | implemented on the same branch | `discover network --report`, periodic scan |
+| `GET /agent/telemetry/config` | implemented on lab-mango `main` (#86) | config sync with server `ETag`; answers `scans`; `404` falls back to `local_config` |
+| `POST /agent/telemetry/discoveries` | implemented on `main` (#86) | `discover network --report`, periodic scan, `probe` answers to `scans` |
 
-Verified end to end on 2026-12-07: this agent against the real Django backend (that branch, PostgreSQL 16) and a
-simulated converter: enrollment, signed heartbeat, config download and `304`, polling, ingest (values stored in
-`TelemetryLatest`, station conditions computed), `config_version_applied`, and a discovery report.
+Verified end to end on 2026-12-07 against lab-mango `main` at `600c097` (PostgreSQL 16, Redis) with a simulated
+converter: enrollment, signed heartbeat, config download, polling, ingest (values in `TelemetryLatest`),
+`config_version_applied`, a staff scan request answered with `probe` (stored, request cleared), and delivery of
+samples queued while ingest was failing. `main` needs Redis for live push: without it ingest answers `500`.
+
+Contract details taken from `main`: source settings name the address `host` (the proposal said `network_host`;
+both are read) and the shared-bus flag `has_shared_bus` (the collector always sends one request at a time per
+source, so it is not needed); discovery answers `results[].status` = discovered | refreshed | known | rejected.
 
 Wire limits taken from the backend source: ≤ 500 operations per batch, ≤ 200 readings per operation, body
 ≤ 256 KiB (`ObservationSignatureAuthentication`), value `DecimalField(max_digits=14, decimal_places=4)`,
@@ -57,9 +62,8 @@ heartbeat, status ───┘
 
 ## Open points
 
-- Backend slice 3 (config, discovery) is on a lab-mango branch awaiting review (T2: API contract). Differences
-  from the proposal: `scope` is `{id, name, type}`; the `ETag` is a document hash, not the bare version; discovery
-  `probe` findings are not stored (needs a migration); `request-scan` (staff asking a gateway to scan) is not built.
+- A staff scan tries `scan_units` (default 1-247) at `scan_timeout_s` (0.3 s) each, about 75 s on a quiet bus,
+  on its own connection while that source's poller keeps running; the converter serializes the two.
 - Read coalescing assumes devices tolerate reading unmapped registers inside a gap; one that refuses gets an
   exception, and the adapter then reads that unit register by register for the life of the process.
 - `discover units` treats any Modbus reply as "a device answers here". Some converters answer for every unit ID

@@ -48,6 +48,9 @@ class Settings:
     discovery_networks: list[str] = field(default_factory=list)
     discovery_interval_s: float = 3600.0
     discovery_port: int = 502
+    # Staff-requested scans (config `scans`): unit IDs to try and seconds to wait for each.
+    scan_units: str = "1-247"
+    scan_timeout_s: float = 0.3
     log_level: str = "INFO"
 
     def validate(self) -> Settings:
@@ -73,6 +76,8 @@ class Settings:
                 ipaddress.ip_network(network, strict=False)
             except ValueError as error:
                 raise SettingsError(f"discovery_networks: {error}") from error
+        if not 0.05 <= self.scan_timeout_s <= 5:
+            raise SettingsError("scan_timeout_s must be 0.05-5.")
         if self.outbox_max_samples < 1:
             raise SettingsError("outbox_max_samples must be positive.")
         return self

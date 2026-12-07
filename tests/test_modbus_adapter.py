@@ -12,7 +12,7 @@ from labmango_telemetry.netcheck import mac_conflict, normalize_mac
 def config_for(port: int, **settings):
     document = json.loads((EXAMPLES / "gateway-config.json").read_text())["data"]
     source = document["sources"][0]
-    source["settings"].update(network_host="127.0.0.1", port=port, request_timeout_ms=300, **settings)
+    source["settings"].update(host="127.0.0.1", port=port, request_timeout_ms=300, **settings)
     document["sources"] = [source]
     return parse_gateway_config(document)
 
@@ -194,3 +194,11 @@ def test_device_refusing_merged_read_falls_back_to_single_reads():
         assert as_dict(result)[102] == ("ok", "24.1") and as_dict(result)[103] == ("ok", "55.2")
     # The second cycle no longer tries the merged read for unit 2.
     assert [entry for entry in log if entry[0] == 2] == [(2, 3, 0, 1), (2, 3, 1, 1)]
+
+
+def test_source_host_reads_both_field_names():
+    from labmango_telemetry.adapters.modbus_tcp import source_host
+
+    assert source_host({"host": "10.0.0.1"}) == "10.0.0.1"
+    assert source_host({"network_host": "10.0.0.2"}) == "10.0.0.2"
+    assert source_host({}) == ""

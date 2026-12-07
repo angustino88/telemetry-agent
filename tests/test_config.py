@@ -48,3 +48,13 @@ def test_cache_roundtrip(tmp_path):
     assert origin == "server" and cached.raw == config.raw
     (tmp_path / "config-cache.json").write_text("{broken")
     assert load_config_cache(tmp_path) is None
+
+
+def test_scans_are_parsed_and_validated():
+    document = example()["data"]
+    document["scans"] = [{"device_uid": "A4:CF:12:9B:00:21", "kind": "modbus_tcp", "address": "192.168.50.21"}]
+    config = parse_gateway_config(document)
+    assert config.scans[0].address == "192.168.50.21"
+    document["scans"] = [{"kind": "modbus_tcp"}]
+    with pytest.raises(ConfigError):
+        parse_gateway_config(document)
