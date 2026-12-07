@@ -4,7 +4,7 @@ Source of truth for the contract: Lab Mango `docs/proposals/environment-telemetr
 endpoints, §9 collector, §13 worked example) and `docs/agent-platform/` (enrollment, signing, CLI).
 This document records how the collector implements them and what is still open.
 
-## Backend contract status (verified against lab-mango `main`, 2026-12-07)
+## Backend contract status (2026-12-07)
 
 | Endpoint | Backend | Collector |
 |---|---|---|
