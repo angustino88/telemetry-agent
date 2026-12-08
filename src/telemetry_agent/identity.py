@@ -20,6 +20,8 @@ from urllib.parse import urlsplit
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+# Wire-protocol labels the backend signs and verifies byte for byte. They name the protocol, not this
+# program, and must not change with it.
 ENROLLMENT_CONTEXT = b"labmango-enroll-v1"
 REQUEST_SIGNATURE_CONTEXT = b"labmango-agent-request-v1"
 KEY_STORAGE_SOFTWARE = "software"

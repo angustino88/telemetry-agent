@@ -10,7 +10,7 @@ Two scans (proposal §7.1 Discovery, §13.5):
   target failed to respond" means none does. On a 9600-baud bus, scan a small range: each silent ID costs a
   full timeout.
 
-Discovery only reports; staff claim devices in Lab Mango. Nothing is polled until they do.
+Discovery only reports; staff claim devices on the backend. Nothing is polled until they do.
 """
 
 from __future__ import annotations

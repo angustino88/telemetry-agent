@@ -2,7 +2,7 @@ import hashlib
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from labmango_telemetry.identity import (
+from telemetry_agent.identity import (
     Identity,
     b64url_decode,
     enrollment_message,

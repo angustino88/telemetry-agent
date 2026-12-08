@@ -1,4 +1,4 @@
-"""Test doubles: a fake Lab Mango backend (verifies signatures like the server) and a fake Modbus device."""
+"""Test doubles: a fake backend (verifies signatures like the server) and a fake Modbus device."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import load_der_public_key
 
-from labmango_telemetry.identity import b64url_decode, enrollment_message, request_message
-from labmango_telemetry.modbus import crc16
+from telemetry_agent.identity import b64url_decode, enrollment_message, request_message
+from telemetry_agent.modbus import crc16
 
 # Fake backend ---------------------------------------------------------------------------------------------
 

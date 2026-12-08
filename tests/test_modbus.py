@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from fakes import FakeModbusDevice
 
-from labmango_telemetry.modbus import (
+from telemetry_agent.modbus import (
     ModbusConnectionError,
     ModbusExceptionResponse,
     ModbusTcpClient,

@@ -1,9 +1,9 @@
 """Gateway configuration: what to poll and how (Lab Mango telemetry proposal §7.1 / §13.4).
 
-Lab Mango owns this configuration (design principle P1). The gateway pulls it from
+The backend owns this configuration (design principle P1). The gateway pulls it from
 ``GET /agent/telemetry/config`` with ``If-None-Match``; until the backend serves that endpoint, the same
 document can be supplied as a local JSON file. Targets are never part of it (P2): the gateway reports
-channel ids and Lab Mango attributes them.
+channel ids and the backend attributes them.
 """
 
 from __future__ import annotations

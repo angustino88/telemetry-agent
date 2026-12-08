@@ -1,13 +1,13 @@
-"""Command line: ``labmango-telemetry <command>``.
+"""Command line: ``telemetry-agent <command>``.
 
-labmango-telemetry enroll --url <server-url> --agent-uid <uuid> [--grant <grant>] [--unattended]
-labmango-telemetry run
-labmango-telemetry status [--json]
-labmango-telemetry check
-labmango-telemetry config show
-labmango-telemetry poll [--source <device_uid>] [--config <file>]
-labmango-telemetry service install [--start] | start | stop | uninstall
-labmango-telemetry unenroll [--yes]
+telemetry-agent enroll --url <server-url> --agent-uid <uuid> [--grant <grant>] [--unattended]
+telemetry-agent run
+telemetry-agent status [--json]
+telemetry-agent check
+telemetry-agent config show
+telemetry-agent poll [--source <device_uid>] [--config <file>]
+telemetry-agent service install [--start] | start | stop | uninstall
+telemetry-agent unenroll [--yes]
 """
 
 from __future__ import annotations
@@ -34,21 +34,19 @@ from .identity import IDENTITY_FILE, Identity
 from .service import HEARTBEAT_PATH, STATUS_FILE, BackendMismatch, Service, check_backend
 from .settings import Settings, SettingsError, load_settings
 
-GRANT_ENV = "LABMANGO_AGENT_GRANT"
+GRANT_ENV = "TELEMETRY_AGENT_GRANT"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="labmango-telemetry", description="Lab Mango telemetry gateway collector.")
+    parser = argparse.ArgumentParser(prog="telemetry-agent", description="Telemetry gateway agent.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--settings", type=Path, help="TOML settings file (default /etc/labmango-telemetry/agent.toml)")
-    parser.add_argument(
-        "--state-dir", type=Path, help="identity, outbox and caches (default /var/lib/labmango-telemetry)"
-    )
+    parser.add_argument("--settings", type=Path, help="TOML settings file (default /etc/telemetry-agent/agent.toml)")
+    parser.add_argument("--state-dir", type=Path, help="identity, outbox and caches (default /var/lib/telemetry-agent)")
     parser.add_argument("--log-level", help="DEBUG, INFO, WARNING, ERROR")
     commands = parser.add_subparsers(dest="command", required=True)
 
     enroll_parser = commands.add_parser("enroll", help="enroll this gateway with a one-time grant")
-    enroll_parser.add_argument("--url", required=True, help="Lab Mango server URL from the setup dialog")
+    enroll_parser.add_argument("--url", required=True, help="backend server URL from the setup dialog")
     enroll_parser.add_argument("--agent-uid", required=True, help="pending agent created by the operator")
     enroll_parser.add_argument("--grant", help=f"one-time grant (eg_...); also ${GRANT_ENV}; else prompted")
     enroll_parser.add_argument("--unattended", action="store_true", help="fail instead of prompting")
@@ -78,7 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--port", type=int, default=502)
     bench.add_argument("--framing", choices=("mbap", "rtu_over_tcp"), default="mbap")
     bench.add_argument("--unit", type=int, required=True, help="unit ID (RS485 address) of the field device")
-    bench.add_argument("--profile", type=Path, required=True, help="draft profile JSON (Lab Mango body or read map)")
+    bench.add_argument(
+        "--profile", type=Path, required=True, help="draft profile JSON (backend profile body or read map)"
+    )
     bench.add_argument("--samples", type=int, default=3)
     bench.add_argument("--interval", type=float, default=1.0, help="seconds between samples")
     bench.add_argument("--timeout", type=float, default=1.0)
@@ -86,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--tolerance", type=float, default=2.0, help="allowed deviation in percent (default 2)")
     bench.add_argument("--output", type=Path, help="write the JSON bench record here")
 
-    discover = commands.add_parser("discover", help="find Modbus devices (prints; --report sends to Lab Mango)")
+    discover = commands.add_parser("discover", help="find Modbus devices (prints; --report sends to the backend)")
     discover_commands = discover.add_subparsers(dest="discover_action", required=True)
     network = discover_commands.add_parser("network", help="scan a subnet for hosts with the Modbus port open")
     network.add_argument("cidr", help="e.g. 192.168.50.0/24")
@@ -114,7 +114,7 @@ def _settings(args: argparse.Namespace) -> Settings:
 def _identity_or_exit(settings: Settings) -> Identity:
     identity = Identity.load(settings.state_dir)
     if identity is None:
-        raise SystemExit(f"Not enrolled: no {IDENTITY_FILE} in {settings.state_dir}. Run 'labmango-telemetry enroll'.")
+        raise SystemExit(f"Not enrolled: no {IDENTITY_FILE} in {settings.state_dir}. Run 'telemetry-agent enroll'.")
     return identity
 
 
@@ -429,7 +429,7 @@ def cmd_unenroll(args: argparse.Namespace, settings: Settings) -> int:
         STATUS_FILE,
     ):
         (settings.state_dir / name).unlink(missing_ok=True)
-    print("Local identity removed. Ask an operator to revoke the agent in Lab Mango.")
+    print("Local identity removed. Ask an operator to revoke the agent on the backend.")
     return 0
 
 

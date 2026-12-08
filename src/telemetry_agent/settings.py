@@ -1,7 +1,7 @@
-"""Local agent settings (how this process runs), separate from the gateway config Lab Mango owns.
+"""Local agent settings (how this process runs), separate from the gateway config the backend owns.
 
-Read from a TOML file (``--settings``, ``$LABMANGO_TELEMETRY_SETTINGS`` or
-``/etc/labmango-telemetry/agent.toml`` when present). Every key is optional.
+Read from a TOML file (``--settings``, ``$TELEMETRY_AGENT_SETTINGS`` or
+``/etc/telemetry-agent/agent.toml`` when present). Every key is optional.
 """
 
 from __future__ import annotations
@@ -13,8 +13,8 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-DEFAULT_SETTINGS_FILE = Path("/etc/labmango-telemetry/agent.toml")
-DEFAULT_STATE_DIR = Path("/var/lib/labmango-telemetry")
+DEFAULT_SETTINGS_FILE = Path("/etc/telemetry-agent/agent.toml")
+DEFAULT_STATE_DIR = Path("/var/lib/telemetry-agent")
 CONFIG_SOURCES = ("auto", "server", "file")
 
 
@@ -43,7 +43,7 @@ class Settings:
     # Merge Modbus reads of one unit across gaps of up to this many registers (one request instead of several).
     # A unit that refuses a merged read falls back to single reads automatically.
     modbus_max_register_gap: int = 8
-    # Subnets to scan for Modbus devices (CIDR, e.g. "192.168.50.0/24"); found devices are reported to Lab Mango
+    # Subnets to scan for Modbus devices (CIDR, e.g. "192.168.50.0/24"); found devices are reported to the backend
     # as "discovered" for staff to claim. Empty: no automatic discovery (use the `discover` command).
     discovery_networks: list[str] = field(default_factory=list)
     discovery_interval_s: float = 3600.0
@@ -88,7 +88,7 @@ _PATHS = {"state_dir", "local_config"}
 
 def load_settings(path: Path | None = None, *, overrides: dict[str, Any] | None = None) -> Settings:
     if path is None:
-        env = os.environ.get("LABMANGO_TELEMETRY_SETTINGS")
+        env = os.environ.get("TELEMETRY_AGENT_SETTINGS")
         path = Path(env) if env else (DEFAULT_SETTINGS_FILE if DEFAULT_SETTINGS_FILE.exists() else None)
     values: dict[str, Any] = {}
     if path is not None:
@@ -98,7 +98,7 @@ def load_settings(path: Path | None = None, *, overrides: dict[str, Any] | None 
             raise SettingsError(f"Settings file {path} not found.") from error
         except tomllib.TOMLDecodeError as error:
             raise SettingsError(f"{path}: {error}") from error
-    env_state = os.environ.get("LABMANGO_TELEMETRY_STATE_DIR")
+    env_state = os.environ.get("TELEMETRY_AGENT_STATE_DIR")
     if env_state:
         values["state_dir"] = env_state
     values.update({key: value for key, value in (overrides or {}).items() if value is not None})

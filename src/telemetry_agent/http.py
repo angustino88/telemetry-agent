@@ -1,4 +1,4 @@
-"""Blocking HTTP client for the Lab Mango agent API. Signed requests use the enrolled identity.
+"""Blocking HTTP client for the backend agent API. Signed requests use the enrolled identity.
 
 Standard library only (``urllib``). Calls never raise on HTTP status codes; network failures raise
 ``TransportError`` so callers can treat them as "outcome unknown, retry later".
@@ -17,7 +17,7 @@ from typing import Any
 from . import __version__
 from .identity import Identity
 
-USER_AGENT = f"labmango-telemetry/{__version__}"
+USER_AGENT = f"telemetry-agent/{__version__}"
 
 
 class TransportError(Exception):

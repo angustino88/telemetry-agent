@@ -5,9 +5,9 @@ import threading
 import pytest
 from fakes import FakeModbusDevice, float_words
 
-from labmango_telemetry.bench import BenchError, alternatives, load_draft, parse_expectations, run_bench
-from labmango_telemetry.cli import main
-from labmango_telemetry.profiles import parse_read_entry
+from telemetry_agent.bench import BenchError, alternatives, load_draft, parse_expectations, run_bench
+from telemetry_agent.cli import main
+from telemetry_agent.profiles import parse_read_entry
 
 PROBE = {
     "temperature_c": {"function_code": 3, "register": 0, "type": "int16", "scale": 0.1},
@@ -40,7 +40,7 @@ def test_alternatives_show_common_mistakes():
 
 
 def _swap(high, low):
-    from labmango_telemetry.profiles import decode, format_value
+    from telemetry_agent.profiles import decode, format_value
 
     return format_value(decode(parse_read_entry({"function_code": 3, "register": 0, "type": "float32"}), [low, high]))
 

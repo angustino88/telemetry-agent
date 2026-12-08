@@ -7,12 +7,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-UNIT_NAME = "labmango-telemetry.service"
+UNIT_NAME = "telemetry-agent.service"
 UNIT_PATH = Path("/etc/systemd/system") / UNIT_NAME
 
 UNIT_TEMPLATE = """\
 [Unit]
-Description=Lab Mango telemetry gateway collector
+Description=Telemetry gateway agent
 Documentation=https://github.com/angustino88/telemetry-agent
 Wants=network-online.target time-sync.target
 After=network-online.target time-sync.target
@@ -24,9 +24,9 @@ Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1
 DynamicUser=yes
-StateDirectory=labmango-telemetry
+StateDirectory=telemetry-agent
 StateDirectoryMode=0700
-ConfigurationDirectory=labmango-telemetry
+ConfigurationDirectory=telemetry-agent
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
@@ -51,10 +51,10 @@ class ServiceError(RuntimeError):
 
 
 def executable() -> str:
-    found = shutil.which("labmango-telemetry")
+    found = shutil.which("telemetry-agent")
     if found:
         return str(Path(found).resolve())
-    return f"{Path(sys.executable).resolve()} -m labmango_telemetry"
+    return f"{Path(sys.executable).resolve()} -m telemetry_agent"
 
 
 def render_unit(exec_start: str | None = None) -> str:

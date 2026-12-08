@@ -1,7 +1,7 @@
 [project]
-name = "labmango-telemetry"
+name = "telemetry-agent"
 version = "0.1.0"
-description = "Lab Mango telemetry gateway collector: polls field devices and pushes signed readings to Lab Mango."
+description = "Telemetry gateway agent: polls field devices and pushes signed readings to a backend (Lab Mango compatible)."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-labmango-telemetry = "labmango_telemetry.cli:main"
+telemetry-agent = "telemetry_agent.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
@@ -21,7 +21,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/labmango_telemetry"]
+packages = ["src/telemetry_agent"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

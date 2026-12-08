@@ -4,10 +4,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from labmango_telemetry.http import Response, TransportError
-from labmango_telemetry.outbox import Outbox
-from labmango_telemetry.samples import Reading, build_samples, uuid7
-from labmango_telemetry.uploader import BackoffRequired, Uploader, batch_items, encode_batch
+from telemetry_agent.http import Response, TransportError
+from telemetry_agent.outbox import Outbox
+from telemetry_agent.samples import Reading, build_samples, uuid7
+from telemetry_agent.uploader import BackoffRequired, Uploader, batch_items, encode_batch
 
 
 def sample(uid="src", observed_at=None, readings=None):

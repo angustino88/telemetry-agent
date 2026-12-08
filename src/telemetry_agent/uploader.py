@@ -119,7 +119,7 @@ class Uploader:
         if response.status == 401:
             reason += " (identity revoked, wrong key, or clock skew > 300 s)"
         elif response.status in (403, 409):
-            reason += " (gateway not registered or has no scope in Lab Mango)"
+            reason += " (gateway not registered or has no scope on the backend)"
         self.stats.last_error = reason
         raise BackoffRequired(reason, response.retry_after())
 

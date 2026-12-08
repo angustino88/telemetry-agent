@@ -3,7 +3,7 @@ import json
 import pytest
 from conftest import EXAMPLES
 
-from labmango_telemetry.config import ConfigError, load_config_cache, parse_gateway_config, save_config_cache
+from telemetry_agent.config import ConfigError, load_config_cache, parse_gateway_config, save_config_cache
 
 
 def example():

@@ -68,7 +68,7 @@ def enroll(
         "public_key": b64url(der),
         "key_storage": KEY_STORAGE_SOFTWARE,
         "fingerprint": fingerprint[:128],
-        "agent_version": f"labmango-telemetry/{__version__}"[:64],
+        "agent_version": f"telemetry-agent/{__version__}"[:64],
         "proof": b64url(proof),
     }
     try:

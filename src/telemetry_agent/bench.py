@@ -4,7 +4,7 @@ Staff compare the decoded values with the device's own display (or a reference m
 32-bit types the other word order is shown too, and for 16-bit types the other signedness, because those are
 the usual mistakes in a vendor register table. The JSON record is the evidence attached to profile approval.
 
-Nothing is sent to Lab Mango.
+Nothing is sent to the backend.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class MetricRecord:
 
 
 def load_draft(path: Path) -> tuple[str, dict[str, Any]]:
-    """A draft profile file: the Lab Mango create body ``{"key", "read_map", ...}`` or a bare read map."""
+    """A draft profile file: the backend's profile create body ``{"key", "read_map", ...}`` or a bare read map."""
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:

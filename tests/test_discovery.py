@@ -4,9 +4,9 @@ import json
 import pytest
 from fakes import FakeBackend, FakeModbusDevice
 
-from labmango_telemetry import netcheck
-from labmango_telemetry.cli import main
-from labmango_telemetry.discovery import FoundHost, parse_units, report_payload, scan_network, scan_units
+from telemetry_agent import netcheck
+from telemetry_agent.cli import main
+from telemetry_agent.discovery import FoundHost, parse_units, report_payload, scan_network, scan_units
 
 
 def test_parse_units():
@@ -139,8 +139,8 @@ def test_cli_discover_units(capsys):
 
 
 def test_split_address_and_reply_counting():
-    from labmango_telemetry.discovery import count_new, rejected, split_address
-    from labmango_telemetry.http import Response
+    from telemetry_agent.discovery import count_new, rejected, split_address
+    from telemetry_agent.http import Response
 
     assert split_address("192.168.50.21") == ("192.168.50.21", 502)
     assert split_address("192.168.50.21:1502") == ("192.168.50.21", 1502)

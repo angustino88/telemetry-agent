@@ -2,7 +2,7 @@ import struct
 
 import pytest
 
-from labmango_telemetry.profiles import DecodeError, ProfileError, decode, format_value, parse_read_entry
+from telemetry_agent.profiles import DecodeError, ProfileError, decode, format_value, parse_read_entry
 
 
 def spec(**entry):

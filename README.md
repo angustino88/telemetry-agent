@@ -1,15 +1,17 @@
-# labmango-telemetry
+# telemetry-agent
 
-Gateway collector for Lab Mango environment telemetry (temperature, humidity, power). It runs on a dedicated
-gateway PC (for example one per room), polls field devices on the isolated lab network, and pushes signed
-readings to Lab Mango. Lab Mango decides what each reading is about; the gateway only reports
-"source *S*, channel *C*, value *V* at time *T*".
+An independent telemetry gateway agent (temperature, humidity, power). It runs on a dedicated gateway PC (for
+example one per room), polls field devices on an isolated network, and pushes signed readings to a backend. The
+backend decides what each reading is about; the agent only reports "source *S*, channel *C*, value *V* at time *T*".
 
-This is slice 6 of the Lab Mango proposal `docs/proposals/environment-telemetry.md` (§9 gateway collector).
+The backend it speaks to today is Lab Mango (its `/agent/...` API and signed-request protocol, proposal
+`docs/proposals/environment-telemetry.md` §9). The agent has its own name, package, paths and release cycle;
+only the wire protocol is shared. The protocol labels `labmango-agent-request-v1` and `labmango-enroll-v1` stay
+as they are, because the server verifies those exact bytes.
 Design notes and open points: [docs/design.md](docs/design.md).
 
 ```
-field devices ──RS485──▶ converter (Modbus TCP) ──▶ gateway PC: labmango-telemetry ──signed HTTPS──▶ Lab Mango
+field devices ──RS485──▶ converter (Modbus TCP) ──▶ gateway PC: telemetry-agent ──signed HTTPS──▶ backend (Lab Mango)
 ```
 
 ## What it does
@@ -32,9 +34,9 @@ field devices ──RS485──▶ converter (Modbus TCP) ──▶ gateway PC: 
 Requires Python 3.12+.
 
 ```bash
-sudo python3 -m venv /opt/labmango-telemetry
-sudo /opt/labmango-telemetry/bin/pip install /path/to/labmango-telemetry   # or the built wheel
-sudo ln -s /opt/labmango-telemetry/bin/labmango-telemetry /usr/local/bin/
+sudo python3 -m venv /opt/telemetry-agent
+sudo /opt/telemetry-agent/bin/pip install /path/to/telemetry-agent   # or the built wheel
+sudo ln -s /opt/telemetry-agent/bin/telemetry-agent /usr/local/bin/
 ```
 
 ## Set up a gateway
@@ -44,11 +46,11 @@ sudo ln -s /opt/labmango-telemetry/bin/labmango-telemetry /usr/local/bin/
 2. On the gateway PC:
 
    ```bash
-   sudo labmango-telemetry enroll --url https://labmango.example --agent-uid <uuid>
-   # the grant is prompted (hidden); or --grant eg_… / $LABMANGO_AGENT_GRANT with --unattended
-   sudo labmango-telemetry check            # backend identity, clock skew, signed heartbeat
-   sudo labmango-telemetry service install --start
-   labmango-telemetry status
+   sudo telemetry-agent enroll --url https://labmango.example --agent-uid <uuid>
+   # the grant is prompted (hidden); or --grant eg_… / $TELEMETRY_AGENT_GRANT with --unattended
+   sudo telemetry-agent check            # backend identity, clock skew, signed heartbeat
+   sudo telemetry-agent service install --start
+   telemetry-agent status
    ```
 
 Enroll exit codes: `0` enrolled, `2` invalid or expired grant, `3` key proof rejected, `4` already
@@ -59,20 +61,20 @@ setup without a backend, or a backend older than slice 3, put the same JSON
 ([examples/gateway-config.json](examples/gateway-config.json)) on the PC:
 
 ```toml
-# /etc/labmango-telemetry/agent.toml
+# /etc/telemetry-agent/agent.toml
 config_source = "file"     # or keep "auto": used only when the backend answers 404
-local_config = "/etc/labmango-telemetry/gateway-config.json"
+local_config = "/etc/telemetry-agent/gateway-config.json"
 ```
 
 ## Commissioning a new device model and converter
 
 ```bash
 # 1. Which converters are on the room network? (--report adds them to Lab Mango as "discovered")
-labmango-telemetry discover network 192.168.50.0/24 --report
+telemetry-agent discover network 192.168.50.0/24 --report
 # 2. Which RS485 addresses answer behind a converter?
-labmango-telemetry discover units --host 192.168.50.21 --units 1-16
+telemetry-agent discover units --host 192.168.50.21 --units 1-16
 # 3. Bench-test the draft profile against the device's display or a reference instrument
-labmango-telemetry bench --host 192.168.50.21 --unit 2 --profile es35_sw.json \
+telemetry-agent bench --host 192.168.50.21 --unit 2 --profile es35_sw.json \
     --expect temperature_c=24.1 --expect humidity_percent=55 --output es35_sw-bench.json
 ```
 
@@ -84,20 +86,20 @@ All settings and defaults: [examples/agent.toml](examples/agent.toml).
 ## Commands
 
 ```
-labmango-telemetry enroll --url <server-url> --agent-uid <uuid> [--grant <grant>] [--unattended]
-labmango-telemetry run                          # foreground; what the service runs
-labmango-telemetry status [--json]              # exit 0 only when the last heartbeat succeeded
-labmango-telemetry check                        # backend id, clock skew, signed heartbeat
-labmango-telemetry config show                  # effective gateway config
-labmango-telemetry poll [--source UID] [--config FILE]   # poll once and print; sends nothing
-labmango-telemetry bench --host IP --unit ID --profile FILE [--expect metric=value] [--output FILE]
-labmango-telemetry discover network CIDR [--port 502] [--report]
-labmango-telemetry discover units --host IP [--units 1-32] [--framing mbap|rtu_over_tcp]
-labmango-telemetry service install [--start] | start | stop | uninstall
-labmango-telemetry unenroll [--yes]
+telemetry-agent enroll --url <server-url> --agent-uid <uuid> [--grant <grant>] [--unattended]
+telemetry-agent run                          # foreground; what the service runs
+telemetry-agent status [--json]              # exit 0 only when the last heartbeat succeeded
+telemetry-agent check                        # backend id, clock skew, signed heartbeat
+telemetry-agent config show                  # effective gateway config
+telemetry-agent poll [--source UID] [--config FILE]   # poll once and print; sends nothing
+telemetry-agent bench --host IP --unit ID --profile FILE [--expect metric=value] [--output FILE]
+telemetry-agent discover network CIDR [--port 502] [--report]
+telemetry-agent discover units --host IP [--units 1-32] [--framing mbap|rtu_over_tcp]
+telemetry-agent service install [--start] | start | stop | uninstall
+telemetry-agent unenroll [--yes]
 ```
 
-Global options: `--settings FILE`, `--state-dir DIR` (default `/var/lib/labmango-telemetry`), `--log-level`.
+Global options: `--settings FILE`, `--state-dir DIR` (default `/var/lib/telemetry-agent`), `--log-level`.
 
 `poll --config` polls a whole gateway config once; `bench` tests one draft profile on one device (proposal §13.7).
 

@@ -7,11 +7,11 @@ import pytest
 from conftest import EXAMPLES
 from fakes import FakeBackend, FakeModbusDevice, float_words
 
-from labmango_telemetry.cli import main
-from labmango_telemetry.enrollment import EXIT_CONFLICT, EXIT_INVALID_GRANT, EXIT_UNREACHABLE
-from labmango_telemetry.identity import Identity
-from labmango_telemetry.service import Service
-from labmango_telemetry.settings import Settings
+from telemetry_agent.cli import main
+from telemetry_agent.enrollment import EXIT_CONFLICT, EXIT_INVALID_GRANT, EXIT_UNREACHABLE
+from telemetry_agent.identity import Identity
+from telemetry_agent.service import Service
+from telemetry_agent.settings import Settings
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_service_falls_back_to_local_file_and_survives_outage(backend, tmp_path)
 
 
 def test_service_reports_discovered_devices(backend, tmp_path, monkeypatch):
-    from labmango_telemetry import netcheck
+    from telemetry_agent import netcheck
 
     _device, port, loop = start_device()
     table = tmp_path / "arp"

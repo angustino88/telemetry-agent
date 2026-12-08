@@ -116,7 +116,7 @@ class Service:
             with contextlib.suppress(NotImplementedError, RuntimeError):
                 loop.add_signal_handler(sig, self.stop)
         log.info(
-            "labmango-telemetry %s starting: agent %s, backend %s",
+            "telemetry-agent %s starting: agent %s, backend %s",
             __version__,
             self.identity.agent_uid,
             self.identity.base_url,

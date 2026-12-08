@@ -4,9 +4,9 @@ import json
 from conftest import EXAMPLES
 from fakes import FakeModbusDevice, float_words
 
-from labmango_telemetry.adapters import ModbusTcpAdapter
-from labmango_telemetry.config import parse_gateway_config
-from labmango_telemetry.netcheck import mac_conflict, normalize_mac
+from telemetry_agent.adapters import ModbusTcpAdapter
+from telemetry_agent.config import parse_gateway_config
+from telemetry_agent.netcheck import mac_conflict, normalize_mac
 
 
 def config_for(port: int, **settings):
@@ -124,9 +124,9 @@ def test_mac_conflict(tmp_path):
 
 
 def _plans(entries, unit_id=1):
-    from labmango_telemetry.adapters.modbus_tcp import ChannelPlan
-    from labmango_telemetry.config import ChannelConfig
-    from labmango_telemetry.profiles import parse_read_entry
+    from telemetry_agent.adapters.modbus_tcp import ChannelPlan
+    from telemetry_agent.config import ChannelConfig
+    from telemetry_agent.profiles import parse_read_entry
 
     return [
         ChannelPlan(ChannelConfig(index, "m", {"unit_id": unit_id}, "p"), unit_id=unit_id, spec=parse_read_entry(entry))
@@ -135,7 +135,7 @@ def _plans(entries, unit_id=1):
 
 
 def test_plan_blocks_merges_within_gap_and_splits_beyond():
-    from labmango_telemetry.adapters.modbus_tcp import plan_blocks
+    from telemetry_agent.adapters.modbus_tcp import plan_blocks
 
     plans = _plans(
         [
@@ -160,7 +160,7 @@ def test_plan_blocks_merges_within_gap_and_splits_beyond():
 
 
 def test_plan_blocks_respects_request_limit():
-    from labmango_telemetry.adapters.modbus_tcp import plan_blocks
+    from telemetry_agent.adapters.modbus_tcp import plan_blocks
 
     plans = _plans([{"function_code": 3, "register": r, "type": "int16"} for r in range(0, 200, 4)])
     blocks = plan_blocks(plans, max_gap=8)
@@ -197,7 +197,7 @@ def test_device_refusing_merged_read_falls_back_to_single_reads():
 
 
 def test_source_host_reads_both_field_names():
-    from labmango_telemetry.adapters.modbus_tcp import source_host
+    from telemetry_agent.adapters.modbus_tcp import source_host
 
     assert source_host({"host": "10.0.0.1"}) == "10.0.0.1"
     assert source_host({"network_host": "10.0.0.2"}) == "10.0.0.2"
