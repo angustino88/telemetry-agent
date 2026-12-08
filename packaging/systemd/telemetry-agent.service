@@ -6,7 +6,7 @@ After=network-online.target time-sync.target
 
 [Service]
 Type=simple
-ExecStart=/opt/telemetry-agent/.venv/bin/telemetry-agent run
+ExecStart=/opt/telemetry-agent/bin/telemetry-agent run
 Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1

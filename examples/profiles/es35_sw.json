@@ -1,0 +1,21 @@
+{
+  "key": "es35_sw",
+  "protocol": "modbus",
+  "manufacturer": "",
+  "model": "ES35-SW",
+  "notes": "Placeholder registers; confirm against the vendor manual with `telemetry-agent bench`.",
+  "read_map": {
+    "temperature_c": {
+      "function_code": 3,
+      "register": 0,
+      "type": "int16",
+      "scale": 0.1
+    },
+    "humidity_percent": {
+      "function_code": 3,
+      "register": 1,
+      "type": "uint16",
+      "scale": 0.1
+    }
+  }
+}
