@@ -1,12 +1,12 @@
-# /etc/labmango-telemetry/agent.toml — every key is optional; defaults shown.
-# state_dir = "/var/lib/labmango-telemetry"
+# /etc/telemetry-agent/agent.toml — every key is optional; defaults shown.
+# state_dir = "/var/lib/telemetry-agent"
 
 # Where the gateway config comes from:
 #   auto   - GET /agent/telemetry/config; if the backend does not serve it (404), use local_config
 #   server - only the backend endpoint
 #   file   - only local_config (bench tests, or before the backend endpoint ships)
 # config_source = "auto"
-# local_config = "/etc/labmango-telemetry/gateway-config.json"
+# local_config = "/etc/telemetry-agent/gateway-config.json"
 
 # config_refresh_s = 60
 # heartbeat_interval_s = 60
@@ -15,6 +15,14 @@
 # max_batch_operations = 500
 # max_batch_bytes = 245760        # backend limit is 256 KiB per request
 # http_timeout_s = 15
-# ca_bundle = "/etc/ssl/certs/labmango-ca.pem"
+# ca_bundle = "/etc/ssl/certs/backend-ca.pem"
 # verify_source_mac = true        # compare a source's MAC device_uid with the ARP table
+# modbus_max_register_gap = 8     # merge reads of one device across gaps of up to N registers (0 = contiguous only)
+
+# Automatic discovery: scan these subnets for the Modbus port and report devices to the backend as "discovered".
+# discovery_networks = ["192.168.50.0/24"]
+# discovery_interval_s = 3600
+# discovery_port = 502
+# scan_units = "1-247"            # unit IDs tried when staff request a scan of a device
+# scan_timeout_s = 0.3
 # log_level = "INFO"

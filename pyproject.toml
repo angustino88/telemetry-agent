@@ -1,35 +1,87 @@
 [project]
-name = "labmango-telemetry"
-version = "0.1.0"
-description = "Lab Mango telemetry gateway collector: polls field devices and pushes signed readings to Lab Mango."
+name = "telemetry-agent"
+dynamic = ["version"]
+description = "Telemetry gateway agent: polls field devices over Modbus and pushes signed readings to a backend."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 license = { text = "Proprietary" }
+keywords = ["telemetry", "modbus", "gateway", "iot", "agent"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: No Input/Output (Daemon)",
+    "Intended Audience :: System Administrators",
+    "License :: Other/Proprietary License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: System :: Monitoring",
+    "Typing :: Typed",
+]
 dependencies = [
-    # Ed25519 enrollment proof and request signatures (same library the backend verifies with).
+    # Ed25519 enrollment proof and request signatures (the same library the backend verifies with).
     "cryptography>=43",
 ]
 
+[project.urls]
+Repository = "https://github.com/angustino88/telemetry-agent"
+Changelog = "https://github.com/angustino88/telemetry-agent/blob/main/CHANGELOG.md"
+
 [project.scripts]
-labmango-telemetry = "labmango_telemetry.cli:main"
+telemetry-agent = "telemetry_agent.cli.main:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8",
+    "pytest-cov>=5",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "src/telemetry_agent/__init__.py"
+
 [tool.hatch.build.targets.wheel]
-packages = ["src/labmango_telemetry"]
+packages = ["src/telemetry_agent"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "packaging", "docs", "README.md", "CHANGELOG.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = ["-q", "--strict-markers", "--strict-config"]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["telemetry_agent"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ == .__main__.:"]
+
+[tool.mypy]
+python_version = "3.14"
+files = ["src"]
+strict = true
+warn_unreachable = true
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py314"
+src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C4", "PIE", "PT", "RET", "PTH", "TID"]
+ignore = ["PTH123"]  # open() is clearer than Path.open() for the few plain file reads
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.isort]
+known-first-party = ["telemetry_agent", "tests"]

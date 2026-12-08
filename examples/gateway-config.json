@@ -3,15 +3,15 @@
   "poll_interval_s": 10, "push_interval_s": 10,
   "sources": [
     {"device_uid": "A4:CF:12:9B:00:21", "kind": "modbus_tcp",
-     "settings": {"network_host": "192.168.50.21", "port": 502, "framing": "mbap",
-                  "serialize_requests": true, "request_timeout_ms": 800},
+     "settings": {"host": "192.168.50.21", "port": 502, "framing": "mbap",
+                  "has_shared_bus": true, "request_timeout_ms": 800},
      "channels": [
        {"channel_id": 101, "metric": "power_w",          "address": {"unit_id": 1}, "profile": "chint_ddsu666@1"},
        {"channel_id": 102, "metric": "temperature_c",    "address": {"unit_id": 2}, "profile": "es35_sw@1"},
        {"channel_id": 103, "metric": "humidity_percent", "address": {"unit_id": 2}, "profile": "es35_sw@1"}]},
     {"device_uid": "A4:CF:12:9B:00:35", "kind": "modbus_tcp",
-     "settings": {"network_host": "192.168.50.22", "port": 502, "framing": "mbap",
-                  "serialize_requests": true, "request_timeout_ms": 800},
+     "settings": {"host": "192.168.50.22", "port": 502, "framing": "mbap",
+                  "has_shared_bus": true, "request_timeout_ms": 800},
      "channels": [
        {"channel_id": 201, "metric": "temperature_c",    "address": {"unit_id": 1}, "profile": "es35_sw@1"},
        {"channel_id": 202, "metric": "humidity_percent", "address": {"unit_id": 1}, "profile": "es35_sw@1"},
