@@ -19,7 +19,7 @@ its own release cycle; only the wire protocol is shared.
 - **Never loses or invents data**: every sample is on disk before it is sent; silent channels are reported as
   `no_response`, never as `0`; retries are deduplicated by the backend.
 - **Commissioning tools**: find converters and RS485 addresses, and bench-test a device profile before approval.
-- **Small footprint**: Python 3.12+, one runtime dependency (`cryptography`), runs as a hardened systemd service.
+- **Small footprint**: Python 3.14+, one runtime dependency (`cryptography`), runs as a hardened systemd service.
 
 ## Quick start
 

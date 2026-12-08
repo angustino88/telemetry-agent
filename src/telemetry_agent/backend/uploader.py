@@ -7,8 +7,6 @@ jitter; ``Retry-After`` wins. ``413`` and request validation errors (``400``/``4
 isolate the offending sample, which is then quarantined (dropped and counted).
 """
 
-from __future__ import annotations
-
 import asyncio
 import logging
 import random

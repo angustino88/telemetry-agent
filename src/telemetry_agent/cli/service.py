@@ -1,7 +1,5 @@
 """``service``: install and control the systemd unit (Linux)."""
 
-from __future__ import annotations
-
 import argparse
 import sys
 

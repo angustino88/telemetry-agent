@@ -1,7 +1,5 @@
 """``poll``: read every source once and print the readings; nothing is sent."""
 
-from __future__ import annotations
-
 import argparse
 import asyncio
 import sys

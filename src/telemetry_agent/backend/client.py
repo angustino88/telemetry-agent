@@ -4,8 +4,6 @@ Standard library only (``urllib``). Calls never raise on HTTP status codes; netw
 ``TransportError`` so callers can treat them as "outcome unknown, retry later".
 """
 
-from __future__ import annotations
-
 import json
 import ssl
 import urllib.error
@@ -79,7 +77,7 @@ class Response:
             from datetime import UTC, datetime
 
             return max(0.0, (parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds())
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
 

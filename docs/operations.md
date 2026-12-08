@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Linux with systemd, Python 3.12 or newer.
+- Linux with systemd, Python 3.14 or newer.
 - Network: TCP to each converter (usually port 502) on the isolated device network; HTTPS to the backend.
 - A synchronized clock (NTP): the backend rejects signed requests more than 300 s off.
 

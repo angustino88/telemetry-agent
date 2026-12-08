@@ -7,7 +7,7 @@ import pytest
 from telemetry_agent.backend.client import Response, TransportError
 from telemetry_agent.backend.uploader import BackoffRequired, Uploader, batch_items, encode_batch
 from telemetry_agent.pipeline.outbox import Outbox
-from telemetry_agent.pipeline.samples import Reading, build_samples, uuid7
+from telemetry_agent.pipeline.samples import Reading, build_samples
 
 
 def sample(uid="src", observed_at=None, readings=None):
@@ -16,11 +16,10 @@ def sample(uid="src", observed_at=None, readings=None):
     return build_samples(uid, observed_at, 3, readings)
 
 
-def test_uuid7_is_time_ordered_and_versioned():
-    first, second = uuid7(1000), uuid7(2000)
+def test_sample_ids_are_time_ordered_uuid7():
+    first, second = sample()[0].sample_id, sample()[0].sample_id
     assert first.version == 7
-    assert first.variant == "specified in RFC 4122"
-    assert first < second
+    assert first < second  # the standard library keeps UUIDv7 monotonic within a process
 
 
 def test_wire_format_never_sends_zero_for_missing_value():

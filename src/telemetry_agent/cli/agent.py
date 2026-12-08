@@ -1,7 +1,5 @@
 """``run``, ``status`` and ``check``: the long-running agent and its health."""
 
-from __future__ import annotations
-
 import argparse
 import asyncio
 import json
@@ -46,7 +44,7 @@ def run_status(args: argparse.Namespace, settings: Settings) -> int:
     identity = Identity.load(settings.state_dir)
     try:
         status = json.loads((settings.state_dir / STATUS_FILE).read_text(encoding="utf-8"))
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError, ValueError:
         status = {}
     heartbeat = status.get("heartbeat") or {}
     healthy = bool(heartbeat.get("ok")) and time.time() - float(status.get("updated_at") or 0) < STATUS_STALE_S

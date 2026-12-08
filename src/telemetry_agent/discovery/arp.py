@@ -5,8 +5,6 @@ When the gateway and source share a layer-2 network, the ARP entry for the IP mu
 No entry (routed network, other OS) means "cannot verify", not a conflict.
 """
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 

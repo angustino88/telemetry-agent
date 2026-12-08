@@ -1,7 +1,5 @@
 """Entry point: global options, command registration and dispatch."""
 
-from __future__ import annotations
-
 import argparse
 import logging
 import sys

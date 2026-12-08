@@ -1,7 +1,5 @@
 """Keep the gateway config current: server endpoint with ETag, local file fallback, on-disk cache."""
 
-from __future__ import annotations
-
 import asyncio
 import logging
 from pathlib import Path

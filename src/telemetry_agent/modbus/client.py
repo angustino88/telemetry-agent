@@ -10,8 +10,6 @@ One request is in flight per connection; callers serialize access (half-duplex R
 After a timeout or framing error the connection is dropped, because a late reply would desynchronize it.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import struct

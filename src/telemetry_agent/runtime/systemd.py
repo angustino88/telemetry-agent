@@ -1,7 +1,5 @@
 """Install the collector as a systemd service (Linux)."""
 
-from __future__ import annotations
-
 import shutil
 import subprocess
 import sys

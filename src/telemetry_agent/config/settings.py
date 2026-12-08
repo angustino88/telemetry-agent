@@ -4,8 +4,6 @@ Read from a TOML file (``--settings``, ``$TELEMETRY_AGENT_SETTINGS`` or
 ``/etc/telemetry-agent/agent.toml`` when present). Every key is optional.
 """
 
-from __future__ import annotations
-
 import ipaddress
 import os
 import tomllib

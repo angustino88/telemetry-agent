@@ -1,7 +1,5 @@
 """Source adapter interface: one adapter per source kind; scheduling, outbox and upload are shared."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Protocol
 

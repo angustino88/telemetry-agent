@@ -5,8 +5,6 @@ a converter), sources run in parallel. Each channel is read with its profile's r
 identical register reads within one cycle are made once.
 """
 
-from __future__ import annotations
-
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path

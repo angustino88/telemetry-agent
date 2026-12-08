@@ -1,7 +1,5 @@
 """``bench``: test a draft device profile against one field device."""
 
-from __future__ import annotations
-
 import argparse
 import asyncio
 import json

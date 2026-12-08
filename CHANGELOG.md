@@ -20,5 +20,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Requires Python 3.14. Sample ids use the standard library's `uuid.uuid7()`; the hand-written
+  implementation is removed.
 - Named `telemetry-agent` (package `telemetry_agent`), independent of the backend's name.
 - Source code grouped into `backend`, `config`, `sources`, `modbus`, `pipeline`, `discovery`, `runtime` and `cli`.

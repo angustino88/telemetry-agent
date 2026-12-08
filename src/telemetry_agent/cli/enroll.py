@@ -1,7 +1,5 @@
 """``enroll`` and ``unenroll``: the gateway's identity with the backend."""
 
-from __future__ import annotations
-
 import argparse
 import getpass
 import os

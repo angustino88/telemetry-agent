@@ -5,8 +5,6 @@ the same way here: ``{function_code: 3|4, register, words, type, word_order: big
 Bytes within a register are always big-endian (Modbus); ``word_order`` orders the 16-bit words of 32-bit types.
 """
 
-from __future__ import annotations
-
 import math
 import struct
 from dataclasses import dataclass

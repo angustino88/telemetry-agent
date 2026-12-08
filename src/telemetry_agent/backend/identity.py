@@ -5,8 +5,6 @@ The byte layouts here must match the backend exactly (Lab Mango ``core/agents/ap
 The private key never leaves this process's state directory and is never logged.
 """
 
-from __future__ import annotations
-
 import base64
 import hashlib
 import json

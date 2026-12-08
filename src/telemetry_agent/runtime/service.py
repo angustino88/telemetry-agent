@@ -4,8 +4,6 @@ Runs in the foreground under a service manager (systemd). Liveness of this agent
 of its sources are separate: a heartbeat never stands in for readings.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import logging

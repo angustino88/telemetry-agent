@@ -6,8 +6,6 @@ document can be supplied as a local JSON file. Targets are never part of it (P2)
 channel ids and the backend attributes them.
 """
 
-from __future__ import annotations
-
 import json
 import logging
 from dataclasses import dataclass, field

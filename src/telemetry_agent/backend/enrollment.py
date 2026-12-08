@@ -5,8 +5,6 @@ Exit codes follow Lab Mango ``docs/agent-platform/agent-cli.md``: 0 enrolled, 2 
 disk or logs.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path

@@ -7,8 +7,6 @@ the usual mistakes in a vendor register table. The JSON record is the evidence a
 Nothing is sent to the backend.
 """
 
-from __future__ import annotations
-
 import asyncio
 import json
 from dataclasses import asdict, dataclass, field

@@ -3,7 +3,7 @@ name = "telemetry-agent"
 dynamic = ["version"]
 description = "Telemetry gateway agent: polls field devices over Modbus and pushes signed readings to a backend."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 license = { text = "Proprietary" }
 keywords = ["telemetry", "modbus", "gateway", "iot", "agent"]
 classifiers = [
@@ -13,8 +13,7 @@ classifiers = [
     "License :: Other/Proprietary License",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: System :: Monitoring",
     "Typing :: Typed",
 ]
@@ -67,14 +66,14 @@ skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "if __name__ == .__main__.:"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 files = ["src"]
 strict = true
 warn_unreachable = true
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py314"
 src = ["src", "tests"]
 
 [tool.ruff.lint]

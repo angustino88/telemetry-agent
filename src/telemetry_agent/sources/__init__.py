@@ -1,7 +1,5 @@
 """Source adapters by kind. Adding a source kind (SNMP, IPMI, ...) adds an adapter here."""
 
-from __future__ import annotations
-
 from telemetry_agent.sources.base import PollResult, SourceAdapter, UnsupportedSourceAdapter
 from telemetry_agent.sources.modbus_tcp import ModbusTcpAdapter
 

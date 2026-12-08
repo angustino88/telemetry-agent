@@ -13,8 +13,6 @@ Two scans (proposal §7.1 Discovery, §13.5):
 Discovery only reports; staff claim devices on the backend. Nothing is polled until they do.
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextlib
 import ipaddress
@@ -74,7 +72,7 @@ def parse_units(text: str) -> list[int]:
 async def _port_open(host: str, port: int, timeout: float) -> bool:
     try:
         _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
-    except (OSError, TimeoutError):
+    except OSError, TimeoutError:
         return False
     writer.close()
     with contextlib.suppress(OSError):

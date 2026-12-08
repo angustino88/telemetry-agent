@@ -1,7 +1,5 @@
 """A fake Modbus device (MBAP or RTU-over-TCP), and a way to serve it from a background thread."""
 
-from __future__ import annotations
-
 import asyncio
 import struct
 import threading
@@ -68,7 +66,7 @@ class FakeModbusDevice:
                         out = bytes([unit]) + answer
                         writer.write(out + struct.pack("<H", crc16(out)))
                 await writer.drain()
-        except (asyncio.IncompleteReadError, ConnectionError):
+        except asyncio.IncompleteReadError, ConnectionError:
             pass
         finally:
             self._writers.discard(writer)

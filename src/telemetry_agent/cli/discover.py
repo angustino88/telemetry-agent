@@ -1,7 +1,5 @@
 """``discover network`` and ``discover units``: find converters and the field devices behind them."""
 
-from __future__ import annotations
-
 import argparse
 import asyncio
 import sys

@@ -2,7 +2,7 @@
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.14+ (uv installs it if missing).
 
 ```bash
 uv sync                      # creates .venv with the package (editable) and dev tools

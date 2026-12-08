@@ -1,7 +1,5 @@
 """Helpers shared by command modules."""
 
-from __future__ import annotations
-
 import argparse
 import json
 import time
@@ -12,7 +10,7 @@ from telemetry_agent.backend.identity import IDENTITY_FILE, Identity
 from telemetry_agent.config.settings import Settings
 
 # What `add_subparsers()` returns; each command module registers itself on it. Only subscriptable for type
-# checkers (argparse does not support `[...]` at runtime on Python 3.12).
+# checkers (argparse does not support `[...]` at runtime).
 if TYPE_CHECKING:
     Subcommands = argparse._SubParsersAction[argparse.ArgumentParser]
 else:

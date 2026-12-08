@@ -5,8 +5,6 @@ never silently lost. Retrying a sample after a crash reuses its ``sample_id``, s
 ``duplicate`` instead of storing it twice.
 """
 
-from __future__ import annotations
-
 import json
 import sqlite3
 import threading

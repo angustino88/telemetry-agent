@@ -1,7 +1,5 @@
 """A fake backend speaking the agent API; verifies request signatures the way the real server does."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import threading
@@ -74,7 +72,7 @@ class FakeBackend:
                         body=body,
                     )
                     backend.public_key.verify(b64url_decode(self.headers["X-Agent-Signature"]), message)
-                except (KeyError, InvalidSignature, ValueError):
+                except KeyError, InvalidSignature, ValueError:
                     return False
                 if abs(time.time() - int(timestamp)) > 300 or nonce in backend.seen_nonces:
                     return False
