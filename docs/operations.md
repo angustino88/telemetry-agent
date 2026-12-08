@@ -8,11 +8,17 @@
 
 ## Install
 
+Most distributions do not ship Python 3.14 yet. [uv](https://docs.astral.sh/uv/) installs it alongside the system
+Python without replacing it:
+
 ```bash
-sudo python3 -m venv /opt/telemetry-agent
-sudo /opt/telemetry-agent/bin/pip install telemetry-agent-*.whl     # built with `make build`
+curl -LsSf https://astral.sh/uv/install.sh | sudo env UV_INSTALL_DIR=/usr/local/bin sh
+sudo UV_PYTHON_INSTALL_DIR=/opt/python uv venv --python 3.14 /opt/telemetry-agent
+sudo VIRTUAL_ENV=/opt/telemetry-agent uv pip install telemetry-agent-*.whl    # built with `make build`
 sudo ln -s /opt/telemetry-agent/bin/telemetry-agent /usr/local/bin/
 ```
+
+If the distribution already provides Python 3.14, `python3.14 -m venv /opt/telemetry-agent` works as well.
 
 ## Enroll
 

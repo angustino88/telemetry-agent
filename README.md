@@ -24,8 +24,9 @@ its own release cycle; only the wire protocol is shared.
 ## Quick start
 
 ```bash
-sudo python3 -m venv /opt/telemetry-agent
-sudo /opt/telemetry-agent/bin/pip install telemetry-agent-*.whl
+# Python 3.14 via uv (see docs/operations.md for details)
+sudo UV_PYTHON_INSTALL_DIR=/opt/python uv venv --python 3.14 /opt/telemetry-agent
+sudo VIRTUAL_ENV=/opt/telemetry-agent uv pip install telemetry-agent-*.whl
 sudo ln -s /opt/telemetry-agent/bin/telemetry-agent /usr/local/bin/
 
 sudo telemetry-agent enroll --url https://backend.example --agent-uid <uuid>   # grant prompted, never stored
