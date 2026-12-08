@@ -18,7 +18,11 @@ This document records how the collector implements them and what is still open.
 Verified end to end on 2026-12-07 against lab-mango `main` at `600c097` (PostgreSQL 16, Redis) with a simulated
 converter: enrollment, signed heartbeat, config download, polling, ingest (values in `TelemetryLatest`),
 `config_version_applied`, a staff scan request answered with `probe` (stored, request cleared), and delivery of
-samples queued while ingest was failing. `main` needs Redis for live push: without it ingest answers `500`.
+samples queued while ingest was failing (the failure was a test-setup mistake: `CELERY_BROKER_URL=memory://`
+is not a valid Celery result backend, and #86's level-evaluation task runs inline under the test settings).
+With a `redis://` broker URL, ingest answers `200` even while Redis is stopped (rechecked 2026-12-08). Not
+verified: in production, where tasks go to the broker, a Redis outage could make `delay()` raise after the
+readings are committed; the gateway would then retry and get `duplicate`.
 
 Contract details taken from `main`: source settings name the address `host` (the proposal said `network_host`;
 both are read) and the shared-bus flag `has_shared_bus` (the collector always sends one request at a time per
