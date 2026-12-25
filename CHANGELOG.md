@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 - Discovery: `discover network` and `discover units`, periodic scans, and answers to staff scan requests.
 - `bench` command to test a draft device profile against a device.
 - systemd service install and control.
+- CI: pull requests that change the docs are checked against the Lab Mango docs site, which rebuilds after the merge.
 
 ### Changed
 
